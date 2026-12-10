@@ -1,0 +1,3217 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<title>NULLPOINT v0.7.0</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#bff;
+ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;user-select:none
+}
+
+.bgVideo{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
+ z-index:0;background:#000;pointer-events:none;opacity:0;
+ filter:contrast(1.08) saturate(.82) brightness(.85);
+ transition:opacity .28s ease
+}
+.bgVideo.active{opacity:.86}
+body.nofilter .bgVideo{filter:none;opacity:1}
+body.novideo .bgVideo{display:none}
+
+#coreLayer,#game{
+ position:absolute;inset:0;width:100%;height:100%;display:block
+}
+#coreLayer{z-index:1;pointer-events:none;background:transparent}
+body.nocores #coreLayer{display:none}
+#game{z-index:2;cursor:none}
+
+body::before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:9;
+ background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.55) 100%)
+}
+body::after{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:10;
+ background:repeating-linear-gradient(
+  to bottom,
+  rgba(255,255,255,.035) 0px,
+  rgba(255,255,255,.035) 1px,
+  rgba(0,0,0,.04) 2px,
+  rgba(0,0,0,.04) 4px
+ );
+ mix-blend-mode:overlay
+}
+
+#hud{
+ position:absolute;left:24px;top:20px;z-index:20;pointer-events:none;
+ text-shadow:0 0 12px currentColor;line-height:1.45;letter-spacing:.08em
+}
+#rightHud{
+ position:absolute;right:24px;top:20px;z-index:20;text-align:right;pointer-events:none;
+ text-shadow:0 0 12px currentColor;line-height:1.45;letter-spacing:.08em
+}
+.label{opacity:.7;font-size:12px}
+.value{font-size:22px;color:#00e5ff}
+
+#coreBtn{
+ position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:35;
+ padding:7px 18px;font:inherit;font-size:11px;letter-spacing:.16em;color:#00e5ff;
+ background:rgba(0,20,28,.55);border:1px solid rgba(0,229,255,.5);border-radius:2px;
+ cursor:pointer;pointer-events:auto;text-shadow:0 0 10px currentColor;
+ box-shadow:0 0 14px rgba(0,229,255,.22),inset 0 0 12px rgba(0,229,255,.1);
+ backdrop-filter:blur(2px)
+}
+#coreBtn.off{
+ color:#ff6b8a;border-color:rgba(255,43,94,.55);background:rgba(28,0,8,.55);
+ box-shadow:0 0 14px rgba(255,43,94,.22),inset 0 0 12px rgba(255,43,94,.1)
+}
+
+#dbg{
+ position:absolute;left:24px;bottom:20px;z-index:40;font-size:11px;line-height:1.55;
+ color:#00ff9d;opacity:.8;pointer-events:none;white-space:pre-wrap;max-width:84ch;
+ text-shadow:0 0 8px rgba(0,255,157,.6)
+}
+#dbg.hidden{display:none}
+#dbg.err{color:#ff2b5e}
+
+#toast{
+ position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:45;
+ padding:8px 16px;font-size:12px;letter-spacing:.06em;color:#001014;background:#00e5ff;
+ border-radius:2px;box-shadow:0 0 18px rgba(0,229,255,.55);opacity:0;
+ transition:opacity .25s ease;pointer-events:none;white-space:pre;text-align:center
+}
+#toast.show{opacity:.95}
+
+#overlay{
+ position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+ flex-direction:column;background:radial-gradient(circle at center,rgba(0,229,255,.10),transparent 45%),rgba(0,0,0,.68);
+ cursor:pointer
+}
+#overlay.hidden{display:none}
+#overlayTitle{
+ margin:0;font-size:clamp(48px,9vw,120px);letter-spacing:.18em;color:#00e5ff;
+ text-shadow:0 0 18px rgba(0,229,255,.9),0 0 60px rgba(0,229,255,.45)
+}
+#overlayMsg{margin-top:18px;font-size:18px;opacity:.9;text-align:center;max-width:900px;line-height:1.6}
+#hint{margin-top:34px;font-size:13px;opacity:.65;letter-spacing:.12em;text-align:center;line-height:1.7}
+
+/* --- pannello easter egg: scelta zona iniziale (SHIFT+Q) --- */
+#zoneSelect{
+ margin-top:26px;padding:14px 18px 12px;cursor:default;
+ background:rgba(0,14,20,.78);border:1px solid rgba(0,229,255,.35);
+ box-shadow:0 0 22px rgba(0,229,255,.18),inset 0 0 18px rgba(0,229,255,.06);
+ text-align:center
+}
+#zoneSelect.hidden{display:none}
+.zselTitle{font-size:11px;letter-spacing:.20em;opacity:.70;margin-bottom:12px}
+.zselBtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:720px}
+.zselBtn{
+ padding:8px 12px;font:inherit;font-size:11px;letter-spacing:.10em;color:#00e5ff;
+ background:rgba(0,24,32,.70);border:1px solid rgba(0,229,255,.38);cursor:pointer;
+ text-shadow:0 0 8px currentColor;transition:background .12s,border-color .12s
+}
+.zselBtn:hover{background:rgba(0,54,72,.88);border-color:rgba(0,229,255,.90)}
+.zselBtn.sel{color:#001014;background:#00e5ff;border-color:#00e5ff;text-shadow:none}
+.zselState{margin-top:11px;font-size:10px;letter-spacing:.14em;opacity:.50}
+</style>
+</head>
+
+<body>
+<video id="videoA" class="bgVideo" playsinline preload="auto"></video>
+<video id="videoB" class="bgVideo" playsinline preload="auto"></video>
+
+<canvas id="coreLayer"></canvas>
+<canvas id="game"></canvas>
+
+<div id="toast"></div>
+
+<div id="hud">
+ <div class="label">SCORE</div>
+ <div id="score" class="value">0</div>
+ <div class="label" style="margin-top:12px">COMBO</div>
+ <div id="combo" class="value">x1</div>
+</div>
+
+<div id="rightHud">
+ <div class="label">INTEGRITY</div>
+ <div id="integrity" class="value">4</div>
+ <div class="label" style="margin-top:12px">ZONE</div>
+ <div id="zone" class="value">0/0</div>
+ <div class="label" style="margin-top:12px">BEST</div>
+ <div id="best" class="value">0</div>
+</div>
+
+<button id="coreBtn" type="button">◉ NUCLEI</button>
+<div id="dbg" class="hidden"></div>
+
+<div id="overlay">
+ <h1 id="overlayTitle">NULLPOINT</h1>
+ <div id="overlayMsg">BOOTING...</div>
+
+ <!-- easter egg: nascosto di default, si apre con SHIFT+Q -->
+ <div id="zoneSelect" class="hidden">
+  <div class="zselTitle">AVVIA DALLA ZONA</div>
+  <div id="zselBtns" class="zselBtns"></div>
+  <div id="zselState" class="zselState">INIZIO → Z1</div>
+ </div>
+
+ <div id="hint">
+  MOUSE = MIRA | CLICK = SPARA | R = RESTART<br>
+  NON COLPIRE LE MINE ROSSE<br>
+  <span style="opacity:.6">
+   V = video &nbsp; B = filtri &nbsp; D = debug &nbsp; M = audio &nbsp; F = nuclei &nbsp; G = target neon &nbsp; T = fullscreen &nbsp; C = fx cine
+  </span>
+ </div>
+</div>
+
+<script>
+(()=>{
+"use strict";
+
+const slots=[document.getElementById("videoA"),document.getElementById("videoB")];
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const coreCanvas=document.getElementById("coreLayer");
+const coreCtx=coreCanvas?coreCanvas.getContext("2d"):null;
+
+const scoreEl=document.getElementById("score");
+const comboEl=document.getElementById("combo");
+const integrityEl=document.getElementById("integrity");
+const zoneEl=document.getElementById("zone");
+const bestEl=document.getElementById("best");
+const overlay=document.getElementById("overlay");
+const overlayTitle=document.getElementById("overlayTitle");
+const overlayMsg=document.getElementById("overlayMsg");
+const dbgEl=document.getElementById("dbg");
+const coreBtn=document.getElementById("coreBtn");
+const zoneSelectEl=document.getElementById("zoneSelect");
+const zselBtnsEl=document.getElementById("zselBtns");
+const zselStateEl=document.getElementById("zselState");
+
+const TAU=Math.PI*2;
+const coresAvailable=!!coreCtx;
+
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hexRGB(hex){const h=(hex||"#ffffff").replace("#","");return[parseInt(h.slice(0,2),16)||0,parseInt(h.slice(2,4),16)||0,parseInt(h.slice(4,6),16)||0]}
+function rgba(c,a){return`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`}
+function mix(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}
+/* desaturazione: k=0 -> grigio puro, k=1 -> colore originale */
+function desatRGB(c,k){
+ const l=c[0]*.299+c[1]*.587+c[2]*.114;
+ return[c[0]*k+l*(1-k),c[1]*k+l*(1-k),c[2]*k+l*(1-k)];
+}
+/* vettori 3D (usati dai tubi-scheletro della zona 4) */
+function crossV(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function normV(a){const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}
+
+function makeEvents(seed,intensity,endT=13.05){
+ const rnd=mulberry32(seed),events=[];
+ let t=.65,i=0;
+ while(t<endT){
+  let type="node";const r=rnd();
+  const mineChance=.10+intensity*.015;
+  const gateEvery=Math.max(4,7-Math.floor(intensity/2));
+  if(i>2&&r<mineChance)type="mine";
+  else if(i%gateEvery===0&&i>2)type="gate";
+  const sx=.46+intensity*.05,sy=.34+intensity*.04;
+  events.push({t:Number(t.toFixed(2)),type,x:Number(clamp(rnd()*2-1,-sx,sx).toFixed(2)),y:Number(clamp(rnd()*2-1,-sy,sy).toFixed(2))});
+  let gap=.52+rnd()*.60;
+  if(type==="gate")gap+=.34;
+  if(type==="mine")gap+=.18;
+  t+=gap;i++;
+ }
+ return events.sort((a,b)=>a.t-b.t);
+}
+
+/* Beatmap ZONA 4 — campo di flusso del corridoio:
+   node/mine nascono nell'annulus attorno al punto di fuga
+   (zona pareti, come tubi montati sulle murature), i gate
+   vicino al centro (cerchietti che incorniciano la luce). */
+function makeTunnelEvents(seed,intensity,endT=13.05){
+ const rnd=mulberry32(seed),events=[];
+ let t=.65,i=0;
+ while(t<endT){
+  let type="node";const r=rnd();
+  const mineChance=.10+intensity*.015;
+  const gateEvery=Math.max(4,7-Math.floor(intensity/2));
+  if(i>2&&r<mineChance)type="mine";
+  else if(i%gateEvery===0&&i>2)type="gate";
+  let x,y;
+  if(type==="gate"){
+   /* gate = cerchietto sul punto di fuga: vicino al centro */
+   x=Number(((rnd()*2-1)*.14).toFixed(2));
+   y=Number(((rnd()*2-1)*.10).toFixed(2));
+  }else{
+   /* node/mine = annulus periferico: parete del corridoio.
+      y schiacciato (.82): lo spazio schermo è più largo che alto */
+   const a=rnd()*TAU,rr=.42+rnd()*.36;
+   x=Number((Math.cos(a)*rr).toFixed(2));
+   y=Number((Math.sin(a)*rr*.82).toFixed(2));
+  }
+  events.push({t:Number(t.toFixed(2)),type:type,x:x,y:y});
+  let gap=.52+rnd()*.60;
+  if(type==="gate")gap+=.34;
+  if(type==="mine")gap+=.18;
+  t+=gap;i++;
+ }
+ return events.sort((a,b)=>a.t-b.t);
+}
+
+const CLIPS=[
+{
+ id:"zone_01",video:"clips/zone01.mp4",duration:14,core:"asteroid",glow:"#9a6b43",speedMult:1,
+ events:[
+ {t:.70,type:"node",x:-.55,y:-.20},{t:1.25,type:"node",x:.55,y:.10},
+ {t:2.00,type:"mine",x:-.10,y:.45},{t:2.55,type:"node",x:.70,y:-.35},
+ {t:3.40,type:"gate",x:0,y:0},{t:4.45,type:"node",x:-.45,y:.25},
+ {t:4.90,type:"node",x:.45,y:-.20},{t:5.80,type:"mine",x:.25,y:.35},
+ {t:6.35,type:"node",x:-.70,y:.05},{t:7.20,type:"gate",x:-.20,y:-.10},
+ {t:8.30,type:"node",x:.10,y:.40},{t:8.70,type:"node",x:-.35,y:-.35},
+ {t:9.55,type:"mine",x:-.60,y:.30},{t:10.10,type:"node",x:.65,y:.20},
+ {t:11.00,type:"gate",x:.15,y:-.05},{t:12.20,type:"node",x:-.50,y:-.30},
+ {t:12.65,type:"node",x:.50,y:.30},{t:13.20,type:"mine",x:0,y:.45}
+ ]
+},
+{id:"zone_02",video:"clips/zone02.mp4",duration:14,core:"gyro",glow:"#ff9d3d",speedMult:1.08,events:makeEvents(11,2)},
+{id:"zone_03",video:"clips/zone03.mp4",duration:14,core:"drone",glow:"#8fd7ff",speedMult:1.16,events:makeEvents(23,3)},
+/* ZONA 4: corridoio tecnologico — i bersagli seguono il campo di
+   flusso del tunnel (vedi skelFlowBasis): tubi allineati alla
+   radiale dal punto di fuga, gate = cerchietti sul punto di fuga */
+{id:"zone_04",video:"clips/zone04.mp4",duration:14,core:"skeleton",glow:"#ff2231",speedMult:1.24,events:makeTunnelEvents(37,4)},
+/* ZONA 5: esplosioni fredde / desaturate (vedi FX_COLD_ZONES) */
+{id:"zone_05",video:"clips/zone05.mp4",duration:14,core:"tesseract",glow:"#e8f4ff",speedMult:1.32,events:makeEvents(51,5)},
+/* ZONA 6: oceano bioluminescente — jelly: campana pulsante e
+   tentacoli ondegghianti; i bersagli fluttuano come plancton */
+{id:"zone_06",video:"clips/zone06.mp4",duration:11.2,core:"jelly",glow:"#00e5c2",speedMult:1.36,events:makeEvents(61,6)},
+/* ZONA 7: canyon cristallino magenta — shard: octaedri in rotazione */
+{id:"zone_07",video:"clips/zone07.mp4",duration:11.2,core:"shard",glow:"#ff4fd8",speedMult:1.40,events:makeEvents(71,7)},
+/* ZONA 8: orbita / vortice planetario — wreck: relitti e detriti;
+   esplosioni fredde (FX_COLD_ZONES) */
+{id:"zone_08",video:"clips/zone08.mp4",duration:11.2,core:"wreck",glow:"#4f83ff",speedMult:1.44,events:makeTunnelEvents(81,6)},
+/* ZONA 9: warp tunnel — wisp: streak radiali; esplosioni fredde */
+{id:"zone_09",video:"clips/zone09.mp4",duration:11.2,core:"wisp",glow:"#a8f0ff",speedMult:1.48,events:makeTunnelEvents(91,8)},
+/* ZONA 10: campo di lava al tramonto — ember: braci orbitali */
+{id:"zone_10",video:"clips/zone10.mp4",duration:14.2,core:"ember",glow:"#ff7a1a",speedMult:1.52,radiusMult:2,events:makeEvents(101,8)},
+/* ZONA 11: canyon a spirale di strati rocciosi — shell: ammonite fossile */
+{id:"zone_11",video:"clips/zone11.mp4",duration:16,core:"shell",glow:"#d9a869",speedMult:1.56,events:makeEvents(111,8,15.2)},
+/* ZONA 12: avamposto sotto l'aurora — hab: habitat con finestre ambra */
+{id:"zone_12",video:"clips/zone12.mp4",duration:16,core:"hab",glow:"#4fe3c1",speedMult:1.60,events:makeEvents(121,9,15.2)},
+/* ZONA 13: vortice maelstrom — mael: occhio di schiuma + detriti;
+   esplosioni fredde (FX_COLD_ZONES) */
+{id:"zone_13",video:"clips/zone13.mp4",duration:16,core:"mael",glow:"#9fdcff",speedMult:1.64,events:makeTunnelEvents(131,9,15.2)}
+];
+
+const TARGETS={
+ node:{hp:1,radius:34,score:100,speed:.42,color:"#00e5ff"},
+ gate:{hp:3,radius:72,score:420,speed:.26,color:"#b36bff"},
+ mine:{hp:1,radius:46,score:0,speed:.38,color:"#ff2b5e"}
+};
+
+/* ============================================================
+   MOTION PROFILES — movimenti/persettiva dei bersagli per zona
+   ------------------------------------------------------------
+   Chiave = id della clip. Applicati in spawnTarget (spread/yb/rush)
+   e ogni frame nell'update (drift/bob/swirl). Una zona senza
+   profilo mantiene il movimento radiale classico.
+     spread : moltiplicatore di x/y allo spawn (apertura spaziale)
+     yb     : bias verticale aggiunto a y allo spawn (- = più in alto)
+     rush   : moltiplicatore velocità di avvicinamento lungo Z
+     drift  : ampiezza oscillazione orizzontale (deriva)
+     driftF : frequenza dell'oscillazione orizzontale
+     bob    : ampiezza oscillazione verticale (fluttuazione)
+     bobF   : frequenza dell'oscillazione verticale
+     swirl  : rotazione attorno al centro schermo (rad/s); >0 = spirale
+   ============================================================ */
+const MOTION={
+ /* ZONA 3 — canyon di cielo aperto, mare di nubi: i bersagli
+    fluttuano nell'aria. Apertura larga, deriva morbida + oscillazione
+    in su/giù, swirl appena accennato, avvicinamento più lento per un
+    senso di "aliante". Bias verso l'alto: planano sopra le nubi. */
+ zone_03:{spread:1.28,yb:-.05,rush:.94,drift:.055,driftF:.9,bob:.045,bobF:1.6,swirl:.10},
+ /* ZONA 4 — corridoio tecnologico con tubi longitudinali e punto
+    di fuga centrale: i bersagli si comportano come oggetti dentro
+    il tunnel. Mantengono la posizione angolare e si espandono
+    radialmente (effetto warp), rotazione appena accennata attorno
+    al punto di fuga, bob quasi nullo, avvicinamento veloce. */
+ zone_04:{spread:.92,yb:0,rush:1.18,drift:.014,driftF:.5,bob:.010,bobF:.9,swirl:.10},
+ /* ZONA 6 — jelly fluttuano: bob largo, deriva lenta, swirl minimo */
+ zone_06:{spread:1.18,yb:.02,rush:1.02,drift:.040,driftF:.7,bob:.060,bobF:.8,swirl:.05},
+ /* ZONA 7 — cristalli: swirl medio, avvicinamento veloce */
+ zone_07:{spread:1.05,yb:0,rush:1.15,drift:.020,driftF:.6,bob:.020,bobF:1.2,swirl:.16},
+ /* ZONA 8 — detriti orbitali: apertura larga, rush lento, deriva */
+ zone_08:{spread:1.30,yb:-.04,rush:.92,drift:.050,driftF:.5,bob:.030,bobF:1.0,swirl:.08},
+ /* ZONA 9 — warp: spirale marcata, rush alto, bob quasi nullo */
+ zone_09:{spread:.85,yb:0,rush:1.30,drift:.012,driftF:.5,bob:.010,bobF:.8,swirl:.30},
+ /* ZONA 10 — braci: salgono (yb negativo), bob alto, drift medio */
+ zone_10:{spread:1.10,yb:-.06,rush:1.08,drift:.030,driftF:.9,bob:.050,bobF:1.4,swirl:.06},
+ /* ZONA 11 — ammonite: swirl medio, bob minimo */
+ zone_11:{spread:1.12,yb:.02,rush:1.10,drift:.028,driftF:.8,bob:.022,bobF:1.0,swirl:.14},
+ /* ZONA 12 — outpost: galleggio lento, deriva media */
+ zone_12:{spread:1.16,yb:-.03,rush:.96,drift:.042,driftF:.6,bob:.028,bobF:.9,swirl:.05},
+ /* ZONA 13 — vortex: spirale forte, rush alto */
+ zone_13:{spread:.90,yb:0,rush:1.26,drift:.014,driftF:.5,bob:.012,bobF:.8,swirl:.34}
+};
+
+let W=0,H=0,DPR=1;
+let state="loading";
+let lastTime=performance.now();
+let playableClips=[],zoneIndex=0,activeSlot=0,lastBeat=0,transitioning=false;
+let score=0,combo=1,integrity=4,best=Number(localStorage.getItem("nullpoint_best")||0);
+let targets=[],particles=[],tracers=[],rings=[],fx=[],fxQueue=[];
+let shake=0,flash=0,chroma=0,hitstop=0,slowmo=0,bloom=0,dbgTimer=0;
+let flashCol=[0,229,255],bloomCol=[255,170,80],bloomX=0,bloomY=0;
+let fxCine=true;
+let coresOn=true,neonTargetsOn=false,fsWanted=true;
+
+/* easter egg: zona di partenza */
+let startZone=0,zoneSelectOpen=false;
+
+const mouse={x:innerWidth/2,y:innerHeight/2};
+
+/* ============================== AUDIO ============================== */
+let audioCtx=null,audioMuted=false,videoVolume=.85,pendingPlay=null,toastTimer=0;
+let noiseBuffer=null;
+
+function toast(msg){
+ const el=document.getElementById("toast");
+ el.textContent=msg;el.classList.add("show");
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>el.classList.remove("show"),2400);
+}
+
+function applyAudioPrefs(){
+ const duck=state==="playing"?1:.35;
+ for(const v of slots){
+  v.muted=audioMuted;
+  v.volume=clamp(videoVolume*duck,0,1);
+ }
+}
+
+function safePlay(v){
+ if(!v)return Promise.resolve(false);
+ applyAudioPrefs();
+ return v.play().then(()=>{
+  pendingPlay=null;
+  if(!audioMuted)toast("♪ AUDIO TRACCIA ATTIVO");
+  return true;
+ }).catch(err=>{
+  if(err&&err.name==="NotAllowedError"){
+   pendingPlay=v;
+   toast("AUDIO BLOCCATO — clicca o premi un tasto");
+   setStatus("AUTOPLAY AUDIO NEGATO\nil browser vieta il suono senza gesto utente\nriprova con click o tasto",true);
+  }else console.warn("[VIDEO] play:",err);
+  return false;
+ });
+}
+
+function retryPendingPlay(){
+ if(!pendingPlay||pendingPlay.ended)return;
+ const v=pendingPlay;pendingPlay=null;safePlay(v);
+}
+function setVideoVolume(x){
+ videoVolume=clamp(x,0,1);applyAudioPrefs();
+ toast("VOLUME VIDEO "+Math.round(videoVolume*100)+"%");
+}
+function toggleMasterMute(){
+ audioMuted=!audioMuted;applyAudioPrefs();
+ if(!audioMuted)ensureAudio();
+ toast(audioMuted?"🔇 AUDIO OFF":"🔊 AUDIO ON");
+}
+function ensureAudio(){
+ if(!audioCtx){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return;
+  audioCtx=new AC();
+ }
+ if(audioCtx.state==="suspended")audioCtx.resume().catch(()=>{});
+ if(!audioMuted)retryPendingPlay();
+}
+function tone(freq,dur,type="sine",gain=.035,slide=null){
+ if(audioMuted||!audioCtx)return;
+ const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type=type;o.frequency.setValueAtTime(freq,now);
+ if(slide!==null)o.frequency.exponentialRampToValueAtTime(Math.max(1,slide),now+dur);
+ g.gain.setValueAtTime(.0001,now);
+ g.gain.exponentialRampToValueAtTime(gain,now+.008);
+ g.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ o.connect(g);g.connect(audioCtx.destination);
+ o.start(now);o.stop(now+dur+.02);
+}
+function playShot(){tone(900,.045,"square",.018,260)}
+function playHit(){tone(440,.060,"triangle",.035,120)}
+function playGateHit(){tone(180,.070,"sawtooth",.035,90)}
+function playGateKill(){tone(120,.160,"sawtooth",.045,55)}
+function playMine(){tone(80,.240,"sawtooth",.060,35)}
+function playDamage(){tone(55,.220,"square",.050,28)}
+function playTransition(){tone(220,.180,"sine",.025,440)}
+function playGraze(){tone(1500,.045,"sine",.012,2400)}
+
+/* --- boom cinematografico sintetizzato (rumore filtrato + sub) --- */
+function getNoiseBuffer(){
+ if(!audioCtx)return null;
+ if(noiseBuffer)return noiseBuffer;
+ const len=Math.floor(audioCtx.sampleRate*1.5);
+ noiseBuffer=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+ const d=noiseBuffer.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+ return noiseBuffer;
+}
+function playBoom(power=1){
+ if(audioMuted||!audioCtx)return;
+ const buf=getNoiseBuffer();if(!buf)return;
+ const p=clamp(power,.3,2.4),now=audioCtx.currentTime;
+
+ /* 1. crack iniziale (transiente) */
+ const s1=audioCtx.createBufferSource();s1.buffer=buf;s1.loop=true;
+ const hp=audioCtx.createBiquadFilter();hp.type="bandpass";
+ hp.frequency.setValueAtTime(2800,now);
+ hp.frequency.exponentialRampToValueAtTime(340,now+.18);
+ hp.Q.value=.7;
+ const g1=audioCtx.createGain();
+ g1.gain.setValueAtTime(.0001,now);
+ g1.gain.exponentialRampToValueAtTime(.045*Math.min(1.3,p),now+.006);
+ g1.gain.exponentialRampToValueAtTime(.0001,now+.22);
+ s1.connect(hp);hp.connect(g1);g1.connect(audioCtx.destination);
+ s1.start(now);s1.stop(now+.26);
+
+ /* 2. corpo del boom (lowpass che scende) */
+ const s2=audioCtx.createBufferSource();s2.buffer=buf;s2.loop=true;s2.playbackRate.value=.72;
+ const lp=audioCtx.createBiquadFilter();lp.type="lowpass";
+ lp.frequency.setValueAtTime(1500,now);
+ lp.frequency.exponentialRampToValueAtTime(90,now+.55+p*.25);
+ const g2=audioCtx.createGain();
+ g2.gain.setValueAtTime(.0001,now);
+ g2.gain.exponentialRampToValueAtTime(.070*Math.min(1.4,p),now+.022);
+ g2.gain.exponentialRampToValueAtTime(.0001,now+.60+p*.35);
+ s2.connect(lp);lp.connect(g2);g2.connect(audioCtx.destination);
+ s2.start(now);s2.stop(now+.78+p*.4);
+
+ /* 3. sub sine */
+ const o=audioCtx.createOscillator(),og=audioCtx.createGain();
+ o.type="sine";
+ o.frequency.setValueAtTime(148+p*42,now);
+ o.frequency.exponentialRampToValueAtTime(28,now+.45+p*.20);
+ og.gain.setValueAtTime(.0001,now);
+ og.gain.exponentialRampToValueAtTime(.085*Math.min(1.5,p),now+.016);
+ og.gain.exponentialRampToValueAtTime(.0001,now+.50+p*.30);
+ o.connect(og);og.connect(audioCtx.destination);
+ o.start(now);o.stop(now+.62+p*.35);
+}
+
+/* ============================== FULLSCREEN ============================== */
+function isFullscreen(){return !!(document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement)}
+function requestFullscreen(){
+ const el=document.documentElement;let p=null;
+ try{p=el.requestFullscreen?el.requestFullscreen({navigationUI:"hide"}):el.webkitRequestFullscreen?el.webkitRequestFullscreen():el.msRequestFullscreen?el.msRequestFullscreen():null}catch(e){}
+ if(p&&p.catch)p.catch(()=>{})
+}
+function exitFullscreen(){
+ let p=null;
+ try{p=document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen?document.webkitExitFullscreen():document.msExitFullscreen?document.msExitFullscreen():null}catch(e){}
+ if(p&&p.catch)p.catch(()=>{})
+}
+function tryEnterFullscreen(){if(!fsWanted||isFullscreen())return;requestFullscreen()}
+function toggleFullscreen(){if(isFullscreen())exitFullscreen();else requestFullscreen()}
+["fullscreenchange","webkitfullscreenchange","msfullscreenchange"].forEach(ev=>{
+ document.addEventListener(ev,()=>{
+  fsWanted=isFullscreen();
+  requestAnimationFrame(resize);
+  setTimeout(resize,120);
+ })
+});
+
+/* ============================== DEBUG ============================== */
+function setStatus(txt,err=false){
+ dbgEl.textContent=txt;dbgEl.classList.toggle("err",!!err);
+}
+function getClipDuration(c){return c.duration||14}
+function activeVideo(){return slots[activeSlot]}
+function standbySlot(){return 1-activeSlot}
+function currentClip(){return playableClips[zoneIndex]||null}
+
+/* ============================================================
+   EASTER EGG — scelta zona iniziale (SHIFT+Q nel menu)
+   Non pubblicizzata nell'hint.
+   ============================================================ */
+function menuMessage(){
+ overlayMsg.textContent="PRONTO — "+playableClips.length+"/"+CLIPS.length+
+  " CLIPS — CLICK PER INIZIARE"+(startZone>0?(" — INIZIO Z"+(startZone+1)):"");
+}
+function zoneLabel(i){
+ const c=playableClips[i];
+ return"Z"+(i+1)+(c&&c.core?(" "+String(c.core).toUpperCase().slice(0,4)):"");
+}
+function buildZoneSelect(){
+ if(!zselBtnsEl)return;
+ startZone=Math.min(Math.max(0,startZone|0),Math.max(0,playableClips.length-1));
+ zselBtnsEl.textContent="";
+ const mk=(label,idx)=>{
+  const b=document.createElement("button");
+  b.type="button";b.className="zselBtn"+(idx===startZone?" sel":"");
+  b.textContent=label;
+  b.addEventListener("mousedown",e=>e.stopPropagation());
+  b.addEventListener("click",e=>{
+   e.stopPropagation();
+   ensureAudio();
+   startZone=idx;
+   buildZoneSelect();
+   menuMessage();
+  });
+  return b;
+ };
+ zselBtnsEl.appendChild(mk("DEFAULT",0));
+ for(let i=0;i<playableClips.length;i++)zselBtnsEl.appendChild(mk(zoneLabel(i),i));
+ if(zselStateEl)zselStateEl.textContent="INIZIO → Z"+(startZone+1);
+}
+function openZoneSelect(){
+ zoneSelectOpen=true;
+ zoneSelectEl.classList.remove("hidden");
+ buildZoneSelect();
+ toast("ZONA INIZIALE ATTIVA\nSHIFT+Q per chiudere");
+}
+function closeZoneSelect(){
+ zoneSelectOpen=false;
+ zoneSelectEl.classList.add("hidden");
+}
+function toggleZoneSelect(){
+ if(state!=="menu"){toast("ZONA INIZIALE — disponibile solo nel menu");return}
+ if(!playableClips.length){toast("NESSUNA CLIP CARICATA");return}
+ if(zoneSelectOpen){closeZoneSelect();toast("ZONA INIZIALE DISATTIVATA")}
+ else openZoneSelect();
+}
+
+/* ============================================================
+   NUCLEI 3D — renderer interno
+   proiezione prospettica, rotazioni, ordine pittorico, shading.
+   Nessuna dipendenza esterna.
+   ============================================================ */
+const CORE_SCALE=.72,CORE_CAM=5.5;
+
+/* moltiplicatore di scala per singolo tipo di nucleo */
+const CORE_SCALE_MULT={asteroid:1.18,drone:1.08,conduit:1.14,skeleton:1.10,jelly:1.05,shard:1.12,wreck:1.40,wisp:1.0,ember:1.06,shell:1.10,hab:1.05,mael:1.10};
+
+const LIGHT=(()=>{const v=[-.38,.62,.78],l=Math.hypot(...v);return[v[0]/l,v[1]/l,v[2]/l]})();
+const HALF=(()=>{const v=[LIGHT[0],LIGHT[1],LIGHT[2]+1],l=Math.hypot(...v);return[v[0]/l,v[1]/l,v[2]/l]})();
+
+const METAL_BASE=[176,186,197];
+const CRYSTAL_BASE=[186,196,210];
+
+/* palette rocciosa — quasi nera, marrone scurissimo */
+const ROCK_DARK=[6,5,4];
+const ROCK_LIT=[34,24,17];
+const ROCK_EXPOSURE=.55;
+const ROCK_EDGE="rgba(0,0,0,0.70)";
+const ROCK_SHARD="rgba(8,6,5,0.97)";
+const ROCK_SHARD_EDGE="rgba(38,28,20,0.22)";
+const ROCK_RIM="rgba(58,42,28,0.55)";
+
+function bfRotate(p,rx,ry,rz){
+ let[x,y,z]=p,tmp;
+ if(rz){const c=Math.cos(rz),s=Math.sin(rz);tmp=x*c-y*s;y=x*s+y*c;x=tmp}
+ if(rx){const c=Math.cos(rx),s=Math.sin(rx);tmp=y*c-z*s;z=y*s+z*c;y=tmp}
+ if(ry){const c=Math.cos(ry),s=Math.sin(ry);tmp=z*c-x*s;x=z*s+x*c;z=tmp}
+ return[x,y,z]
+}
+function bfProject(p,cx,cy,S){
+ const d=Math.max(.6,CORE_CAM-p[2]),k=CORE_CAM/d;
+ return{x:cx+p[0]*k*S,y:cy-p[1]*k*S,z:p[2],k}
+}
+function bfPath(pts,close){
+ coreCtx.beginPath();coreCtx.moveTo(pts[0].x,pts[0].y);
+ for(let i=1;i<pts.length;i++)coreCtx.lineTo(pts[i].x,pts[i].y);
+ if(close)coreCtx.closePath();
+}
+function bfHalo(cx,cy,r,glow,a){
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,"rgba(255,255,255,.85)");g.addColorStop(.3,glow);g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.save();coreCtx.globalAlpha=a;coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();coreCtx.restore()
+}
+function bfRing(cx,cy,S,radius,rx,ry,rz,seg){
+ const out=[];
+ for(let i=0;i<=seg;i++){
+  const a=i/seg*TAU;
+  out.push(bfProject(bfRotate([Math.cos(a)*radius,Math.sin(a)*radius,0],rx,ry,rz),cx,cy,S));
+ }
+ return out;
+}
+function bfNormal(a,b,c){
+ const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+ let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
+ return[nx/l,ny/l,nz/l]
+}
+function bfShade(n,base,tint,gloss=30){
+ const d=Math.abs(n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]);
+ const hd=Math.abs(n[0]*HALF[0]+n[1]*HALF[1]+n[2]*HALF[2]);
+ const sp=Math.pow(hd,gloss)*235,lit=.24+.76*d;
+ return`rgb(${Math.min(255,base[0]*lit+tint[0]+sp|0)},${Math.min(255,base[1]*lit+tint[1]+sp|0)},${Math.min(255,base[2]*lit+tint[2]+sp|0)})`
+}
+/* shading diffusivo per roccia: niente specular, tonalità per faccia */
+function rockShade(n,tone,tint){
+ const d=Math.abs(n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]);
+ const lit=(.05+.95*d)*tone*ROCK_EXPOSURE;
+ const r=ROCK_DARK[0]+(ROCK_LIT[0]-ROCK_DARK[0])*lit+tint[0];
+ const g=ROCK_DARK[1]+(ROCK_LIT[1]-ROCK_DARK[1])*lit+tint[1];
+ const b=ROCK_DARK[2]+(ROCK_LIT[2]-ROCK_DARK[2])*lit+tint[2];
+ return"rgb("+clamp(r|0,0,255)+","+clamp(g|0,0,255)+","+clamp(b|0,0,255)+")";
+}
+
+/* ------------------------------------------------------------
+   1. IRIS MECCANICA — tunnel tecnologico
+   ------------------------------------------------------------ */
+function coreIris(cx,cy,S,t,near,glow){
+ const N=8,tint=hexRGB(glow).map(v=>v*.14);
+ const ap=.26+near*.36;
+ const spin=t*.35+near*1.1;
+
+ bfHalo(cx,cy,S*(ap*1.15+.25),glow,.35+near*.40);
+
+ const outer=[],inner=[];
+ for(let i=0;i<N;i++){
+  const a=i/N*TAU+spin*.25;
+  outer.push([Math.cos(a),Math.sin(a),0]);
+  inner.push([Math.cos(a+.55+spin)*ap,Math.sin(a+.55+spin)*ap,.10]);
+ }
+ const pOuter=outer.map(p=>bfProject(p,cx,cy,S));
+ const pInner=inner.map(p=>bfProject(p,cx,cy,S));
+
+ for(let i=0;i<N;i++){
+  const j=(i+1)%N;
+  bfPath([pOuter[i],pOuter[j],pInner[j],pInner[i]],true);
+  const a=i/N*TAU;
+  const lam=.42+.58*Math.abs(Math.cos(a+spin*.5+.9));
+  const base=METAL_BASE.map(v=>v*lam);
+  coreCtx.fillStyle="rgb("+(base[0]+tint[0]|0)+","+(base[1]+tint[1]|0)+","+(base[2]+tint[2]|0)+")";
+  coreCtx.fill();
+  coreCtx.lineWidth=1;coreCtx.strokeStyle="rgba(224,238,248,0.45)";coreCtx.stroke();
+ }
+
+ bfPath(pOuter.concat([pOuter[0]]),false);
+ coreCtx.lineWidth=Math.max(1,S*.05);
+ coreCtx.strokeStyle="rgba(196,214,228,0.80)";coreCtx.stroke();
+
+ const r=Math.max(1.2,S*ap*.62);
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,"rgba(255,255,255,0.95)");g.addColorStop(.45,glow);g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.save();coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();coreCtx.restore();
+}
+
+/* ------------------------------------------------------------
+   2. GIROSCOPIO — deserto robotico
+   ------------------------------------------------------------ */
+function coreGyro(cx,cy,S,t,near,glow){
+ bfHalo(cx,cy,S*.85,glow,.28+near*.34);
+
+ const rings=[
+  {r:1.00,rx: t*1.15,       ry: t*0.75,       rz:0.0,w:0.060,a:0.95},
+  {r:0.78,rx:-t*0.95+1.10,  ry: t*1.35,       rz:0.7,w:0.048,a:0.80},
+  {r:0.55,rx: t*1.75,       ry:-t*1.10+2.20,  rz:1.3,w:0.036,a:0.70}
+ ];
+ for(const ring of rings){
+  const pts=bfRing(cx,cy,S,ring.r,ring.rx,ring.ry,ring.rz,28);
+  bfPath(pts,false);
+  coreCtx.lineWidth=Math.max(1,S*ring.w);
+  coreCtx.strokeStyle="rgba(198,214,228,"+ring.a+")";coreCtx.stroke();
+  bfPath(pts,false);
+  coreCtx.lineWidth=Math.max(.5,S*ring.w*.35);
+  coreCtx.strokeStyle=glow;coreCtx.globalAlpha=.55;coreCtx.stroke();coreCtx.globalAlpha=1;
+ }
+
+ const r=Math.max(1.5,S*(.17+near*.07));
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,"rgba(255,255,255,0.95)");g.addColorStop(.40,glow);g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+}
+
+/* ------------------------------------------------------------
+   3. SINGOLARITÀ — oceano bioluminescente
+   ------------------------------------------------------------ */
+function coreSingularity(cx,cy,S,t,near,glow){
+ const pulse=.88+Math.sin(t*3.1)*.12;
+ bfHalo(cx,cy,S*1.25*pulse,glow,.24+near*.34);
+
+ const rx=1.15+Math.sin(t*.9)*.18;
+ const rz=t*.8;
+
+ const disc=bfRing(cx,cy,S,1.15,rx,0,rz,34);
+ bfPath(disc,true);
+ coreCtx.lineWidth=Math.max(1,S*.075);
+ coreCtx.strokeStyle=glow;coreCtx.globalAlpha=.70;coreCtx.stroke();coreCtx.globalAlpha=1;
+
+ const ring2=bfRing(cx,cy,S,.92,Math.PI/2,0,-rz*.6,28);
+ bfPath(ring2,false);
+ coreCtx.lineWidth=Math.max(.7,S*.035);
+ coreCtx.strokeStyle="rgba(210,228,240,0.55)";coreCtx.stroke();
+
+ const rd=Math.max(2,S*.60*pulse);
+ coreCtx.beginPath();coreCtx.arc(cx,cy,rd,0,TAU);
+ coreCtx.fillStyle="rgba(4,8,12,0.92)";coreCtx.fill();
+
+ for(let i=0;i<4;i++){
+  const a=t*(1.6+i*.35)+i*1.7;
+  const orb=bfRotate([Math.cos(a)*.86,Math.sin(a)*.86,0],rx,0,rz);
+  const p=bfProject(orb,cx,cy,S);
+  const rr=Math.max(1,S*.045*p.k);
+  coreCtx.beginPath();coreCtx.arc(p.x,p.y,rr,0,TAU);
+  coreCtx.fillStyle=i%2?"#ffffff":glow;
+  coreCtx.globalAlpha=.85;coreCtx.fill();coreCtx.globalAlpha=1;
+ }
+
+ const rn=Math.max(1.4,S*.20*pulse);
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,rn);
+ g.addColorStop(0,"rgba(255,255,255,0.98)");g.addColorStop(.50,glow);g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,rn,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+}
+
+/* ------------------------------------------------------------
+   4. CRISTALLO — canyon cristallino (disponibile; la zona 4 usa
+      ora "skeleton", i tubi-scheletro tecnologici)
+   ------------------------------------------------------------ */
+function coreCrystal(cx,cy,S,t,near,glow){
+ const verts0=[[.92,0,0],[-.92,0,0],[0,1.06,0],[0,-1.06,0],[0,0,.92],[0,0,-.92]];
+ const faces=[[0,2,4],[2,1,4],[1,3,4],[3,0,4],[2,0,5],[1,2,5],[3,1,5],[0,3,5]];
+
+ const verts=verts0.map(v=>bfRotate(v,t*.55,t*1.05,t*.32));
+ const proj=verts.map(v=>bfProject(v,cx,cy,S));
+
+ bfHalo(cx,cy,S*.80,glow,.18+near*.30);
+ const tint=hexRGB(glow).map(v=>v*.22);
+
+ const items=faces.map(f=>{
+  const a=verts[f[0]],b=verts[f[1]],c=verts[f[2]];
+  return{f:f,n:bfNormal(a,b,c),z:(a[2]+b[2]+c[2])/3}
+ }).sort((p,q)=>p.z-q.z);
+
+ coreCtx.lineJoin="round";
+
+ for(const it of items){
+  const tri=it.f.map(i=>proj[i]);
+  bfPath(tri,true);
+  coreCtx.fillStyle=bfShade(it.n,CRYSTAL_BASE,tint,38);
+  coreCtx.fill();
+  coreCtx.lineWidth=1;coreCtx.strokeStyle="rgba(232,242,250,0.55)";coreCtx.stroke();
+
+  const hd=Math.abs(it.n[0]*HALF[0]+it.n[1]*HALF[1]+it.n[2]*HALF[2]);
+  if(hd>.94){
+   const mx=(tri[0].x+tri[1].x+tri[2].x)/3;
+   const my=(tri[0].y+tri[1].y+tri[2].y)/3;
+   const rr=Math.max(1.2,S*.10);
+   const g=coreCtx.createRadialGradient(mx,my,0,mx,my,rr);
+   g.addColorStop(0,"rgba(255,255,255,0.9)");g.addColorStop(1,"rgba(255,255,255,0)");
+   coreCtx.beginPath();coreCtx.arc(mx,my,rr,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+  }
+ }
+}
+
+/* ------------------------------------------------------------
+   5. TESSERATTO — megastruttura
+   ------------------------------------------------------------ */
+function coreTesseract(cx,cy,S,t,near,glow){
+ const CUBE=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+ const EDGES=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+
+ function drawCube(scale,rx,ry,rz,width,alpha,color){
+  const pr=CUBE.map(v=>bfProject(bfRotate([v[0]*scale,v[1]*scale,v[2]*scale],rx,ry,rz),cx,cy,S));
+  coreCtx.lineCap="round";
+  for(const e of EDGES){
+   const a=pr[e[0]],b=pr[e[1]];
+   const zAvg=(a.z+b.z)/2;
+   const depth=clamp((zAvg+scale)/(2*scale),0,1);
+   coreCtx.beginPath();coreCtx.moveTo(a.x,a.y);coreCtx.lineTo(b.x,b.y);
+   coreCtx.lineWidth=Math.max(.6,S*width*(.6+depth*.7));
+   coreCtx.strokeStyle=color;
+   coreCtx.globalAlpha=alpha*(.35+depth*.65);
+   coreCtx.stroke();
+  }
+  coreCtx.globalAlpha=1;
+ }
+
+ bfHalo(cx,cy,S*1.05,glow,.16+near*.30);
+ drawCube(1.00, t*.50, t*.82, t*.28,0.030,0.90,"rgba(200,218,234,0.95)");
+ drawCube(0.46,-t*.95, t*.62,-t*1.15,0.026,0.80,glow);
+
+ const r=Math.max(1.4,S*(.14+near*.06));
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,"rgba(255,255,255,0.95)");g.addColorStop(.45,glow);g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+}
+
+/* ------------------------------------------------------------
+   6. ASTEROIDE — detrito irregolare, forma randomica
+   mesh generata UNA volta per bersaglio (tg._rockMesh)
+   ------------------------------------------------------------ */
+const ICO_VERTS=(()=>{
+ const P=(1+Math.sqrt(5))/2;
+ const base=[[-1,P,0],[1,P,0],[-1,-P,0],[1,-P,0],[0,-1,P],[0,1,P],[0,-1,-P],[0,1,-P],[P,0,-1],[P,0,1],[-P,0,-1],[-P,0,1]];
+ return base.map(v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return[v[0]/l,v[1]/l,v[2]/l]});
+})();
+
+const ICO_FACES=[
+ [0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],
+ [1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],
+ [3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],
+ [4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]
+];
+
+function makeAsteroidMesh(seed){
+ const rnd=mulberry32(seed|0);
+ const verts=ICO_VERTS.map(v=>{const r=.60+rnd()*.80;return[v[0]*r,v[1]*r,v[2]*r]});
+ const faces=ICO_FACES.map(f=>({f:f,tone:.74+rnd()*.48}));
+ const shards=[];
+ const nShards=2+Math.floor(rnd()*3);
+ for(let i=0;i<nShards;i++){
+  shards.push({
+   dist:1.35+rnd()*.85,
+   speed:.55+rnd()*1.05,
+   phase:rnd()*TAU,
+   tilt:rnd()*TAU,
+   size:.10+rnd()*.13,
+   spin:1.20+rnd()*2.40
+  });
+ }
+ return{verts:verts,faces:faces,shards:shards,spin:[.22+rnd()*.55,.30+rnd()*.70,.14+rnd()*.40],tilt:[rnd()*TAU,rnd()*TAU]};
+}
+
+let _rockFallback=null;
+
+function coreAsteroid(cx,cy,S,t,near,glow,tg){
+ if(!tg){
+  if(!_rockFallback)_rockFallback=makeAsteroidMesh(1337);
+  tg={_rockMesh:_rockFallback};
+ }
+ if(!tg._rockMesh){
+  const seed=(tg._coreSeed===undefined)?9001:tg._coreSeed;
+  tg._rockMesh=makeAsteroidMesh(seed);
+ }
+
+ const mesh=tg._rockMesh;
+ const gr=hexRGB(glow);
+
+ (function(){
+  const rg=S*(.90+near*.20);
+  const g=coreCtx.createRadialGradient(cx,cy,S*.40,cx,cy,rg);
+  g.addColorStop(0,"rgba("+gr[0]+","+gr[1]+","+gr[2]+",0.08)");
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  coreCtx.save();
+  coreCtx.globalAlpha=.16+near*.12;
+  coreCtx.beginPath();coreCtx.arc(cx,cy,rg,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+  coreCtx.restore();
+ })();
+
+ const rx=t*mesh.spin[0]+mesh.tilt[0];
+ const ry=t*mesh.spin[1]+mesh.tilt[1];
+ const rz=t*mesh.spin[2];
+
+ const tv=mesh.verts.map(v=>bfRotate(v,rx,ry,rz));
+ const pv=tv.map(v=>bfProject(v,cx,cy,S));
+ const tint=gr.map(v=>v*.04);
+
+ const items=mesh.faces.map(fc=>{
+  const a=tv[fc.f[0]],b=tv[fc.f[1]],c=tv[fc.f[2]];
+  return{fc:fc,n:bfNormal(a,b,c),z:(a[2]+b[2]+c[2])/3}
+ }).sort((p,q)=>p.z-q.z);
+
+ coreCtx.lineJoin="round";
+ for(const it of items){
+  const tri=it.fc.f.map(i=>pv[i]);
+  bfPath(tri,true);
+  coreCtx.fillStyle=rockShade(it.n,it.fc.tone,tint);
+  coreCtx.fill();
+  coreCtx.lineWidth=1;coreCtx.strokeStyle=ROCK_EDGE;coreCtx.stroke();
+ }
+
+ let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+ for(const p of pv){
+  if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;
+  if(p.y<minY)minY=p.y;if(p.y>maxY)maxY=p.y;
+ }
+ coreCtx.save();
+ coreCtx.globalAlpha=.12;
+ coreCtx.lineWidth=Math.max(1,S*.025);
+ coreCtx.strokeStyle=ROCK_RIM;
+ coreCtx.beginPath();
+ coreCtx.ellipse((minX+maxX)/2,(minY+maxY)/2,Math.max(1,(maxX-minX)/2),Math.max(1,(maxY-minY)/2),0,0,TAU);
+ coreCtx.stroke();
+ coreCtx.restore();
+
+ for(const sh of mesh.shards){
+  const a=t*sh.speed+sh.phase;
+  const orbit=bfRotate([Math.cos(a)*sh.dist,Math.sin(a)*sh.dist*.34,Math.sin(a*.7)*sh.dist*.55],sh.tilt,0,0);
+  const p=bfProject(orbit,cx,cy,S);
+  const sz=Math.max(1,S*sh.size*p.k);
+  const rot2=t*sh.spin+sh.phase;
+  const pts=[];
+  for(let i=0;i<5;i++){
+   const ang=i/5*TAU+rot2;
+   const rr=sz*(.68+((i*37)%10)/24);
+   pts.push({x:p.x+Math.cos(ang)*rr,y:p.y+Math.sin(ang)*rr});
+  }
+  bfPath(pts,true);
+  coreCtx.fillStyle=ROCK_SHARD;coreCtx.fill();
+  coreCtx.lineWidth=1;coreCtx.strokeStyle=ROCK_SHARD_EDGE;coreCtx.stroke();
+ }
+}
+
+/* ------------------------------------------------------------
+   7. DRONE — chassis metallico, fusoliera esagonale + bracci +
+      rotori + occhio sensore. Variante cacheata su tg._droneMesh.
+   ------------------------------------------------------------ */
+const DRONE_BASE=[198,205,214];
+const DRONE_DARK=[76,84,94];
+const DRONE_GLOSS=26;
+const DRONE_EDGE="rgba(238,246,255,0.55)";
+const DRONE_DARK_EDGE="rgba(20,26,34,0.55)";
+
+function makeDroneMesh(seed){
+ const rnd=mulberry32(seed|0);
+ return{
+  arms:rnd()<.55?4:3,
+  armR:1.02+rnd()*.26,
+  armIn:.26+rnd()*.06,
+  armTh:.070+rnd()*.030,
+  armZ:-.04+rnd()*.10,
+  armPhase:rnd()*TAU,
+  rotorR:.34+rnd()*.14,
+  blades:3,
+  spin:(9.0+rnd()*7.0)*(rnd()<.5?1:-1),
+  hullLen:.40+rnd()*.16,
+  wob:rnd()*TAU,
+  wobSpeed:1.5+rnd()*1.3
+ };
+}
+
+let _droneFallback=null;
+
+function coreDrone(cx,cy,S,t,near,glow,tg){
+ if(!tg){
+  if(!_droneFallback)_droneFallback=makeDroneMesh(2468);
+  tg={type:"node",_coreSeed:2468,_droneMesh:_droneFallback};
+ }
+ if(!tg._droneMesh){
+  const seed=(tg._coreSeed===undefined)?2468:tg._coreSeed;
+  tg._droneMesh=makeDroneMesh(seed);
+ }
+
+ const m=tg._droneMesh;
+ const isGate=(tg.type==="gate");
+ const arms=isGate?4:m.arms;
+ const gscale=isGate?1.18:1.0;
+ const gr=hexRGB(glow);
+
+ const bobY=cy+Math.sin(t*m.wobSpeed+m.wob)*S*.07;
+
+ const rx=.28+Math.sin(t*m.wobSpeed*.8+m.wob)*.16;
+ const ry=t*.80+m.wob;
+ const rz=Math.sin(t*.60+m.wob)*.12;
+
+ const cxr=Math.cos(rx),sxr=Math.sin(rx);
+ const cyr=Math.cos(ry),syr=Math.sin(ry);
+ const czr=Math.cos(rz),szr=Math.sin(rz);
+
+ function rot(p){
+  let x=p[0],y=p[1],z=p[2],tmp;
+  tmp=x*czr-y*szr;y=x*szr+y*czr;x=tmp;
+  tmp=y*cxr-z*sxr;z=y*sxr+z*cxr;y=tmp;
+  tmp=z*cyr-x*syr;x=z*syr+x*cyr;z=tmp;
+  return[x,y,z];
+ }
+
+ const tint=gr.map(v=>v*.05);
+ const items=[];
+
+ function addPoly(local,base,dark){
+  const wp=local.map(rot);
+  let z=0;for(const p of wp)z+=p[2];z/=wp.length;
+  items.push({
+   z:z,kind:"poly",
+   n:bfNormal(wp[0],wp[1],wp[2]),
+   base:base,dark:!!dark,
+   pts:wp.map(p=>bfProject(p,cx,bobY,S))
+  });
+ }
+
+ (function(){
+  const rg=S*(.95+near*.25);
+  const g=coreCtx.createRadialGradient(cx,bobY,S*.35,cx,bobY,rg);
+  g.addColorStop(0,"rgba("+gr[0]+","+gr[1]+","+gr[2]+",0.10)");
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  coreCtx.save();
+  coreCtx.globalAlpha=.22+near*.18;
+  coreCtx.beginPath();coreCtx.arc(cx,bobY,rg,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+  coreCtx.restore();
+ })();
+
+ const HN=6,hLen=m.hullLen;
+ const ringF=[],ringB=[];
+ for(let i=0;i<HN;i++){
+  const a=i/HN*TAU;
+  ringF.push([Math.cos(a)*.36,Math.sin(a)*.36*.88,hLen]);
+  ringB.push([Math.cos(a)*.27,Math.sin(a)*.27*.88,-hLen*1.25]);
+ }
+ for(let i=0;i<HN;i++){
+  const j=(i+1)%HN;
+  addPoly([ringF[i],ringF[j],ringB[j],ringB[i]],DRONE_BASE,false);
+ }
+ addPoly(ringF.slice().reverse(),DRONE_BASE.map(v=>Math.min(255,v*1.12)),false);
+ addPoly(ringB,DRONE_DARK,true);
+
+ const w=m.armTh,th=.030,zA=m.armZ+th,zB=m.armZ-th;
+ for(let i=0;i<arms;i++){
+  const a=m.armPhase+(i/arms)*TAU;
+  const dx=Math.cos(a),dy=Math.sin(a);
+  const px=-dy,py=dx;
+  const P=(r,s,z)=>[dx*r+px*w*s,dy*r+py*w*s,z];
+
+  addPoly([P(m.armIn,1,zA),P(m.armR,1,zA),P(m.armR,-1,zA),P(m.armIn,-1,zA)],DRONE_BASE,false);
+  addPoly([P(m.armIn,-1,zB),P(m.armR,-1,zB),P(m.armR,1,zB),P(m.armIn,1,zB)],DRONE_DARK,true);
+  addPoly([P(m.armR,1,zB),P(m.armR,1,zA),P(m.armR,-1,zA),P(m.armR,-1,zB)],DRONE_BASE,false);
+
+  const cLocal=[dx*m.armR,dy*m.armR,m.armZ+th*1.6];
+  items.push({
+   z:rot(cLocal)[2]+.001,
+   kind:"rotor",
+   c:cLocal,
+   R:m.rotorR*gscale,
+   ang:t*m.spin*(i%2?-1:1)+m.armPhase+i*.9,
+   blades:m.blades,
+   gr:gr
+  });
+ }
+
+ const eyeLocal=[0,0,hLen*1.05];
+ items.push({z:rot(eyeLocal)[2]+.002,kind:"eye",c:eyeLocal,r:(.13+near*.07)*gscale,gr:gr});
+
+ items.sort((p,q)=>p.z-q.z);
+ coreCtx.lineJoin="round";
+
+ for(const it of items){
+  if(it.kind==="poly"){
+   const pts=it.pts;
+   coreCtx.beginPath();coreCtx.moveTo(pts[0].x,pts[0].y);
+   for(let i=1;i<pts.length;i++)coreCtx.lineTo(pts[i].x,pts[i].y);
+   coreCtx.closePath();
+   coreCtx.fillStyle=bfShade(it.n,it.base,tint,DRONE_GLOSS);coreCtx.fill();
+   coreCtx.lineWidth=1;
+   coreCtx.strokeStyle=it.dark?DRONE_DARK_EDGE:DRONE_EDGE;
+   coreCtx.stroke();
+   continue;
+  }
+
+  if(it.kind==="eye"){
+   const p=bfProject(rot(it.c),cx,bobY,S);
+   const rr=Math.max(1.5,S*it.r);
+   const g=coreCtx.createRadialGradient(p.x,p.y,0,p.x,p.y,rr);
+   g.addColorStop(0,"rgba(255,255,255,0.98)");
+   g.addColorStop(.38,"rgb("+it.gr[0]+","+it.gr[1]+","+it.gr[2]+")");
+   g.addColorStop(1,"rgba(0,0,0,0)");
+   coreCtx.beginPath();coreCtx.arc(p.x,p.y,rr,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+   continue;
+  }
+
+  const SEG=18,R=it.R,disc=[];
+  for(let k=0;k<=SEG;k++){
+   const a=k/SEG*TAU;
+   disc.push(bfProject(rot([it.c[0]+Math.cos(a)*R,it.c[1]+Math.sin(a)*R,it.c[2]+Math.sin(a*3+t*6)*.012]),cx,bobY,S));
+  }
+  coreCtx.save();
+  coreCtx.beginPath();coreCtx.moveTo(disc[0].x,disc[0].y);
+  for(let k=1;k<disc.length;k++)coreCtx.lineTo(disc[k].x,disc[k].y);
+  coreCtx.closePath();
+  coreCtx.fillStyle="rgba(198,206,216,0.16)";coreCtx.fill();
+  coreCtx.restore();
+
+  for(let b=0;b<it.blades;b++){
+   const a0=it.ang+b/it.blades*TAU;
+   const a1=a0+Math.PI*.92;
+   const p0=bfProject(rot([it.c[0]+Math.cos(a0)*R,it.c[1]+Math.sin(a0)*R,it.c[2]]),cx,bobY,S);
+   const p1=bfProject(rot([it.c[0]+Math.cos(a1)*R,it.c[1]+Math.sin(a1)*R,it.c[2]]),cx,bobY,S);
+   coreCtx.beginPath();coreCtx.moveTo(p0.x,p0.y);coreCtx.lineTo(p1.x,p1.y);
+   coreCtx.lineWidth=Math.max(.8,S*.022);
+   coreCtx.strokeStyle="rgba(214,222,232,0.75)";coreCtx.stroke();
+  }
+
+  const hub=bfProject(rot(it.c),cx,bobY,S);
+  coreCtx.beginPath();coreCtx.arc(hub.x,hub.y,Math.max(1,S*.035),0,TAU);
+  coreCtx.fillStyle="rgb(150,158,168)";coreCtx.fill();
+
+  const nr=Math.max(1,S*.030)*3;
+  const ng=coreCtx.createRadialGradient(hub.x,hub.y,0,hub.x,hub.y,nr);
+  ng.addColorStop(0,"rgba(255,255,255,0.90)");
+  ng.addColorStop(.45,"rgb("+it.gr[0]+","+it.gr[1]+","+it.gr[2]+")");
+  ng.addColorStop(1,"rgba(0,0,0,0)");
+  coreCtx.beginPath();coreCtx.arc(hub.x,hub.y,nr,0,TAU);coreCtx.fillStyle=ng;coreCtx.fill();
+ }
+}
+
+/* ============================================================
+   8. CONDUIT — giunzione strutturale di tunnel astronautico
+   (disponibile; la zona 4 usa ora "skeleton")
+   ------------------------------------------------------------
+   FORMA (nuova, disegnata da zero):
+   un condotto ottagonale lungo l'asse Z, con costole
+   strutturali a intervalli: la successione delle costole a
+   profondità diverse crea l'illusione di un corridoio
+   lunghissimo dentro una nave. Intorno: 4 pinze radiali di
+   serraggio, marker luminosi bianchi sulle costole (tipici dei
+   tunnel), anelli interni che si perdono in profondità e un
+   nucleo rosso pulsante in fondo al condotto.
+   ------------------------------------------------------------
+   PALETTE RICHIESTA:
+   Titanum Grey #404344  -> costole, pinze, piastre
+   Charcoal Grey #363536 -> parete interna del tunnel, ombre
+   Red          #FF2231  -> nucleo, vena emissiva, archi
+   White        #F8F8FF  -> specular, marker luminosi
+   ------------------------------------------------------------ */
+const COND_TITAN=[64,67,68];    /* #404344 */
+const COND_CHAR=[54,53,54];     /* #363536 */
+const COND_TITAN_HI=[118,124,127];
+const COND_CHAR_HI=[98,97,99];
+const COND_RED="255,34,49";     /* #FF2231 */
+const COND_WHITE="248,248,255"; /* #F8F8FF */
+
+function condRed(a){return"rgba("+COND_RED+","+a+")"}
+function condWhite(a){return"rgba("+COND_WHITE+","+a+")"}
+
+/* shading dedicato: Charcoal/Titanum in base, il White arriva
+   dallo specular. kind: "titan" | "char". red = vena emissiva. */
+function condShade(n,kind,red){
+ const d=Math.abs(n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]);
+ const hd=Math.abs(n[0]*HALF[0]+n[1]*HALF[1]+n[2]*HALF[2]);
+ const lit=.16+.84*d*d;
+ const spec=Math.pow(hd,44)*165;
+ const a=kind==="titan"?COND_TITAN:COND_CHAR;
+ const b=kind==="titan"?COND_TITAN_HI:COND_CHAR_HI;
+ const r=a[0]+(b[0]-a[0])*lit+spec+(red?34:0);
+ const g=a[1]+(b[1]-a[1])*lit+spec+(red?1:2);
+ const bl=a[2]+(b[2]-a[2])*lit+spec+(red?3:5);
+ return"rgb("+clamp(r|0,0,255)+","+clamp(g|0,0,255)+","+clamp(bl|0,0,255)+")";
+}
+
+function coreConduit(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ const spin=t*.85+ph;                 /* rotazione attorno all'asse del tunnel */
+ const rx=.32+Math.sin(t*.55+ph)*.18; /* roll */
+ const ry=Math.sin(t*.37+ph)*.13;
+ const pulse=.78+.22*Math.sin(t*4.4+ph);
+
+ const TUBE=.44,RIB=.72,RIB_HI=.80;
+ const ZS=[-1.30,-0.65,0,0.65,1.30];
+ const RIBZ=[-0.65,0,0.65];
+ const TH=.10;
+
+ const rot=p=>bfRotate(p,rx,ry,spin);
+ const proj=p=>bfProject(rot(p),cx,cy,S);
+
+ /* alone rosso del nucleo */
+ bfHalo(cx,cy,S*1.25,condRed(.85),.16+near*.26);
+
+ /* --- 1. fondo del tunnel: anelli che si perdono in profondità --- */
+ coreCtx.save();
+ for(let i=0;i<7;i++){
+  const f=i/6;
+  const r=Math.max(1,S*(.80-f*.72));
+  const a=.34-f*.28;
+  coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);
+  coreCtx.lineWidth=Math.max(1,S*.055*(1-f*.5));
+  coreCtx.strokeStyle=i%2?"rgba(54,53,54,"+a+")":condRed(a*.55);
+  coreCtx.stroke();
+ }
+ coreCtx.restore();
+
+ /* --- 2. nucleo rosso pulsante in fondo al condotto --- */
+ const rn=Math.max(2,S*.34*pulse);
+ let g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,rn);
+ g.addColorStop(0,condWhite(.95));
+ g.addColorStop(.22,condRed(.92));
+ g.addColorStop(.62,condRed(.35));
+ g.addColorStop(1,"rgba(60,0,6,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,rn,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+
+ /* --- 3. geometria: parete interna + costole (ordine pittorico) --- */
+ const items=[];
+ function addQuad(local,base,kind,red){
+  const wp=local.map(rot);
+  let z=0;for(const p of wp)z+=p[2];z/=wp.length;
+  items.push({
+   z:z,
+   pts:wp.map(p=>bfProject(p,cx,cy,S)),
+   n:bfNormal(wp[0],wp[1],wp[2]),
+   kind:kind,red:!!red
+  });
+ }
+
+ /* parete interna del tubo (Charcoal) */
+ for(let j=0;j<ZS.length-1;j++){
+  const z0=ZS[j],z1=ZS[j+1];
+  for(let i=0;i<8;i++){
+   const k=(i+1)%8;
+   const a0=i/8*TAU,a1=k/8*TAU;
+   const c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+   addQuad([
+    [c0*TUBE,s0*TUBE,z0],[c1*TUBE,s1*TUBE,z0],
+    [c1*TUBE,s1*TUBE,z1],[c0*TUBE,s0*TUBE,z1]
+   ],"char","char",false);
+  }
+ }
+
+ /* costole strutturali (Titanum): faccia frontale + bordo esterno */
+ for(const z of RIBZ){
+  const zA=z-TH,zB=z+TH;
+  for(let i=0;i<8;i++){
+   const k=(i+1)%8;
+   const a0=i/8*TAU,a1=k/8*TAU;
+   const c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+   /* piastra piana tra TUBE e RIB */
+   addQuad([
+    [c0*TUBE,s0*TUBE,zA],[c1*TUBE,s1*TUBE,zA],
+    [c1*RIB,s1*RIB,zA],[c0*RIB,s0*RIB,zA]
+   ],"titan","titan",false);
+   /* spigolo esterno tra zA e zB */
+   addQuad([
+    [c0*RIB,s0*RIB,zA],[c1*RIB,s1*RIB,zA],
+    [c1*RIB,s1*RIB,zB],[c0*RIB,s0*RIB,zB]
+   ],"titan","titan",false);
+  }
+ }
+
+ items.sort((a,b)=>a.z-b.z);
+ coreCtx.lineJoin="round";
+ for(const it of items){
+  bfPath(it.pts,true);
+  coreCtx.fillStyle=condShade(it.n,it.kind,it.red);
+  coreCtx.fill();
+  coreCtx.lineWidth=1;
+  coreCtx.strokeStyle="rgba(0,0,0,0.55)";
+  coreCtx.stroke();
+ }
+
+ /* --- 4. pinze radiali di serraggio (4, Titanum + striscia rossa) --- */
+ for(let k2=0;k2<4;k2++){
+  const a=k2/4*TAU+Math.PI/4+spin;
+  const dx=Math.cos(a),dy=Math.sin(a);
+  const px=-dy,py=dx;
+  const w=.17,w2=.10;
+  const corner=(r,s)=>proj([dx*r+px*w*s,dy*r+py*w*s,0]);
+  const c0=corner(.68,1),c1=corner(1.20,w2/w),c2=corner(1.20,-w2/w),c3=corner(.68,-1);
+  bfPath([c0,c1,c2,c3],true);
+  coreCtx.fillStyle=condShade(bfNormal([dx*.68,dy*.68,0],[dx*1.2,dy*1.2,0],[0,0,1]),"titan",false);
+  coreCtx.fill();
+  coreCtx.lineWidth=1;
+  coreCtx.strokeStyle=condWhite(.42);
+  coreCtx.stroke();
+
+  /* striscia rossa di allarme sulla pinza */
+  const s0=proj([dx*.80,dy*.80,0]);
+  const s1=proj([dx*1.10,dy*1.10,0]);
+  coreCtx.beginPath();coreCtx.moveTo(s0.x,s0.y);coreCtx.lineTo(s1.x,s1.y);
+  coreCtx.lineWidth=Math.max(1,S*.030);
+  coreCtx.strokeStyle=condRed(.55+.35*pulse);
+  coreCtx.stroke();
+ }
+
+ /* --- 5. marker luminosi bianchi sulle costole --- */
+ coreCtx.save();
+ coreCtx.lineCap="round";
+ for(const z of RIBZ){
+  for(let i=0;i<8;i+=2){
+   const a0=(i+.32)/8*TAU,a1=(i+.68)/8*TAU;
+   const p0=proj([Math.cos(a0)*RIB_HI,Math.sin(a0)*RIB_HI,z]);
+   const p1=proj([Math.cos(a1)*RIB_HI,Math.sin(a1)*RIB_HI,z]);
+   coreCtx.beginPath();coreCtx.moveTo(p0.x,p0.y);coreCtx.lineTo(p1.x,p1.y);
+   coreCtx.lineWidth=Math.max(1,S*.026);
+   coreCtx.strokeStyle=condWhite(.55+.35*pulse);
+   coreCtx.shadowBlur=S*.14;
+   coreCtx.shadowColor=condWhite(.85);
+   coreCtx.stroke();
+  }
+ }
+ coreCtx.restore();
+
+ /* --- 6. archi di serraggio rossi rotanti in esterno --- */
+ coreCtx.save();
+ coreCtx.lineCap="round";
+ for(let i=0;i<2;i++){
+  const a0=-spin*1.35+i*Math.PI+.4;
+  const a1=a0+Math.PI*(.62+.10*Math.sin(t*2.2+i));
+  const r=S*(1.02+i*.14);
+  coreCtx.beginPath();coreCtx.arc(cx,cy,r,a0,a1);
+  coreCtx.lineWidth=Math.max(1,S*.035);
+  coreCtx.strokeStyle=condRed(.42+.30*pulse);
+  coreCtx.stroke();
+ }
+ coreCtx.restore();
+
+ /* --- 7. alone frontale: stacca il condotto dal fondale --- */
+ coreCtx.save();
+ coreCtx.globalCompositeOperation="screen";
+ const rg=S*(1.10+near*.22);
+ g=coreCtx.createRadialGradient(cx,cy,S*.45,cx,cy,rg);
+ g.addColorStop(0,condRed(.10));
+ g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.globalAlpha=.20+near*.16;
+ coreCtx.beginPath();coreCtx.arc(cx,cy,rg,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+ coreCtx.restore();
+}
+
+/* ------------------------------------------------------------
+   8b. SKELETON TUBE v2 — ZONA 4, integrata nel tunnel
+   ------------------------------------------------------------
+   Il fondale è un corridoio tecnologico con tubi longitudinali e
+   punto di fuga luminoso al centro dello schermo. I bersagli
+   seguono il campo di flusso del corridoio:
+
+   1. ASSE ALLINEATO AL FLUSSO: l'asse di ogni tubo si allinea
+      alla direzione radiale dal centro schermo (punto di fuga)
+      che passa per il bersaglio — come tubi montati sulle pareti.
+   2. PROSPETTIVA/SCORCIAMENTO: dipende dalla distanza dal centro.
+      Vicino al punto di fuga il tubo è visto di punta (corto e
+      profondo); verso le pareti è visto di lato (lungo).
+   3. SPIN attorno all'asse proprio (SKEL_SPIN), come prima.
+   4. DIMENSIONI variabili per bersaglio via _coreSeed:
+      frammenti di tubo e rail lunghi convivono.
+
+   GATE = cerchietto di sezione del tunnel: anello strutturale
+   frontale verso la camera, con razze e luci rosse come le costole
+   del corridoio; il tilt segue il campo di flusso.
+   ------------------------------------------------------------ */
+const SKEL_SPIN=1.15;                            /* rad/s attorno all'asse */
+
+const SKEL_METAL=[186,196,208];
+const SKEL_METAL_DARK=[92,100,110];
+
+/* rotazione di Rodrigues: p ruotato di ang radi attorno all'asse n */
+function rotAxisV(p,n,ang){
+ const c=Math.cos(ang),s=Math.sin(ang);
+ const dn=n[0]*p[0]+n[1]*p[1]+n[2]*p[2];
+ const cr=crossV(n,p);
+ return[p[0]*c+cr[0]*s+n[0]*dn*(1-c),
+        p[1]*c+cr[1]*s+n[1]*dn*(1-c),
+        p[2]*c+cr[2]*s+n[2]*dn*(1-c)];
+}
+
+/* Base di flusso del corridoio per un bersaglio in (cx,cy):
+   A      = asse del tubo (radiale dal punto di fuga + componente di profondità)
+   U, V   = base radiale ortonormale
+   side   = 0 al centro -> 1 verso le pareti
+   radial = direzione radiale sullo schermo, in piano mondo [x,y] */
+function skelFlowBasis(cx,cy){
+ const dx=cx-W/2,dy=cy-H/2;
+ const dist=Math.hypot(dx,dy);
+ const side=clamp(dist/(Math.min(W,H)*.48),0,1);
+ let ax,ay;
+ if(dist>4){ax=dx/dist;ay=-dy/dist}              /* schermo->mondo: y invertita */
+ else{const l=Math.hypot(.62,.34);ax=.62/l;ay=.34/l}  /* default stabile al centro */
+ const inPlane=.30+.60*side;                     /* componente radiale dell'asse */
+ const dz=-.28-.62*(1-side);                     /* profondità: più di punta al centro */
+ const A=normV([ax*inPlane,ay*inPlane,dz]);
+ let U=crossV(A,[0,1,0]);
+ if(Math.hypot(U[0],U[1],U[2])<.2)U=crossV(A,[1,0,0]);
+ U=normV(U);
+ return{A:A,U:U,V:normV(crossV(A,U)),side:side,radial:[ax,ay]};
+}
+
+function skelPoint(b,z,ang,r){
+ const ca=Math.cos(ang),sa=Math.sin(ang);
+ const ux=(b.U[0]*ca+b.V[0]*sa)*r;
+ const uy=(b.U[1]*ca+b.V[1]*sa)*r;
+ const uz=(b.U[2]*ca+b.V[2]*sa)*r;
+ return[b.A[0]*z+ux,b.A[1]*z+uy,b.A[2]*z+uz];
+}
+
+/* GATE — cerchietto di sezione del tunnel (costola del corridoio) */
+function skelHoop(cx,cy,S,t,near,glow,tg,flow,pulse){
+ const acc=hexRGB(glow);
+ const ph=tg._corePhase||0;
+ const NSG=10;                                   /* segmenti = costole del corridoio */
+ const tilt=flow.side*.62+Math.sin(t*.7+ph)*.07; /* il cerchietto si inclina col flusso */
+ const nrm=normV([-flow.radial[1],flow.radial[0],0]); /* asse perpendicolare alla radiale */
+ const spin=t*SKEL_SPIN*.35+ph;                  /* rotazione lenta del cerchietto */
+
+ function ringWorld(Rr,zoff){
+  const out=[];
+  for(let k=0;k<NSG;k++){
+   const a=k/NSG*TAU+spin;
+   out.push(rotAxisV([Math.cos(a)*Rr,Math.sin(a)*Rr,zoff],nrm,tilt));
+  }
+  return out;
+ }
+
+ /* alone interno del foro */
+ bfHalo(cx,cy,S*(.52+near*.16),rgba(acc,.7),.10+near*.18);
+
+ const R1=.98,R2=.64;
+ const wo=ringWorld(R1,0),wi=ringWorld(R2,.10);
+ const po=wo.map(p=>bfProject(p,cx,cy,S));
+ const pi=wi.map(p=>bfProject(p,cx,cy,S));
+
+ coreCtx.lineCap="round";coreCtx.lineJoin="round";
+
+ /* razze esterno<->interno: metallo + shading di profondità,
+    una ogni due con vena rossa come le luci di parete */
+ for(let k=0;k<NSG;k++){
+  const dep=clamp((wo[k][2]+wi[k][2])/(R1+R2)+.5,0,1);
+  coreCtx.beginPath();coreCtx.moveTo(po[k].x,po[k].y);coreCtx.lineTo(pi[k].x,pi[k].y);
+  coreCtx.lineWidth=Math.max(1,S*.045*(.5+dep*.8));
+  coreCtx.strokeStyle=rgba(mix(SKEL_METAL_DARK,SKEL_METAL,.35+dep*.6),(.26+dep*.55));
+  coreCtx.stroke();
+  if(k%2===0){
+   coreCtx.beginPath();coreCtx.moveTo(po[k].x,po[k].y);coreCtx.lineTo(pi[k].x,pi[k].y);
+   coreCtx.lineWidth=Math.max(.8,S*.016);
+   coreCtx.strokeStyle=rgba(acc,(.20+.34*pulse)*(.35+dep*.65));
+   coreCtx.stroke();
+  }
+ }
+
+ /* due anelli strutturali con shading per segmento */
+ function strokeRing(wp,pp,widthMul,alphaMul){
+  for(let k=0;k<NSG;k++){
+   const j=(k+1)%NSG;
+   const dep=clamp((wp[k][2]+wp[j][2])/(2*R1)+.5,0,1);
+   coreCtx.beginPath();coreCtx.moveTo(pp[k].x,pp[k].y);coreCtx.lineTo(pp[j].x,pp[j].y);
+   coreCtx.lineWidth=Math.max(1,S*.05*widthMul*(.5+dep*.8));
+   coreCtx.strokeStyle=rgba(mix(SKEL_METAL_DARK,SKEL_METAL,.42+dep*.58),(.30+dep*.56)*alphaMul);
+   coreCtx.stroke();
+  }
+ }
+ strokeRing(wo,po,1,1);
+ strokeRing(wi,pi,.72,.9);
+
+ /* bordo interno: vena emissiva accento */
+ for(let k=0;k<NSG;k++){
+  const j=(k+1)%NSG;
+  coreCtx.beginPath();coreCtx.moveTo(pi[k].x,pi[k].y);coreCtx.lineTo(pi[j].x,pi[j].y);
+  coreCtx.lineWidth=Math.max(.8,S*.02);
+  coreCtx.strokeStyle=rgba(acc,.30+.36*pulse);
+  coreCtx.stroke();
+ }
+
+ /* luci sui vertici dell'anello esterno */
+ for(let k=0;k<NSG;k++){
+  const rr=Math.max(1.2,S*(k%2===0?.045:.03));
+  coreCtx.beginPath();coreCtx.arc(po[k].x,po[k].y,rr,0,TAU);
+  coreCtx.fillStyle=rgba(mix(acc,[255,255,255],.35),(k%2===0?.55+.4*pulse:.34+.3*pulse));
+  coreCtx.fill();
+ }
+
+ /* piccolo nucleo centrale: la luce in fondo al corridoio */
+ const rr2=Math.max(2,S*(.13+near*.05));
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,rr2);
+ g.addColorStop(0,"rgba(255,255,255,"+(.66+.22*pulse)+")");
+ g.addColorStop(.42,rgba(acc,.66));
+ g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,rr2,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+}
+
+function coreSkeletonTube(cx,cy,S,t,near,glow,tg){
+ const isGate=!!(tg&&tg.type==="gate");
+ const acc=hexRGB(glow);
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ const pulse=.68+.32*Math.sin(t*3.2+ph);
+ const spin=t*SKEL_SPIN;
+ /* campo di flusso del corridoio: asse + scorciamento per bersaglio */
+ const flow=skelFlowBasis(cx,cy);
+
+ /* alone */
+ bfHalo(cx,cy,S*(1.02+near*.26),rgba(acc,.85),.12+near*.22);
+
+ /* GATE: cerchietto di sezione del tunnel, e finito */
+ if(isGate){skelHoop(cx,cy,S,t,near,glow,tg,flow,pulse);return}
+
+ /* NODE: frammento di tubo con dimensione variabile (seed) */
+ const rnd=mulberry32((tg&&tg._coreSeed!==undefined)?(tg._coreSeed|0):4004);
+ const Rr=.30+rnd()*.16;        /* raggio 0.30..0.46 */
+ const HL=.60+rnd()*.58;        /* semi-lunghezza 0.60..1.18 */
+
+ /* costruisce e disegna un tubo-scheletro */
+ function tube(Rr,HLr,NRr,NSr,spinMul,alphaMul){
+  const zs=[];
+  for(let i=0;i<NRr;i++)zs.push(-HLr+(2*HLr)*(i/(NRr-1)));
+
+  const Wp=[];
+  for(let i=0;i<NRr;i++){
+   const row=[];
+   for(let k=0;k<NSr;k++)row.push(skelPoint(flow,zs[i],k/NSr*TAU+spin*spinMul,Rr));
+   Wp.push(row);
+  }
+  const PP=[];
+  for(let i=0;i<NRr;i++)PP.push(Wp[i].map(p=>bfProject(p,cx,cy,S)));
+
+  /* membrana interna traslucida (dà corpo al tubo) */
+  coreCtx.save();
+  for(let i=0;i<NRr;i++){
+   bfPath(PP[i],true);
+   coreCtx.fillStyle="rgba(12,15,19,"+((.075+near*.055)*alphaMul)+")";
+   coreCtx.fill();
+  }
+  coreCtx.restore();
+
+  /* primitive con profondità per l'ordine pittorico.
+     ATTENZIONE: chiavi esplicite k1/k2 (mai nomi duplicati). */
+  const items=[];
+  for(let k=0;k<NSr;k++){
+   for(let i=0;i<NRr-1;i++){
+    items.push({kind:0,i:i,j:i+1,k1:k,k2:k,d:(Wp[i][k][2]+Wp[i+1][k][2])/2});
+   }
+  }
+  for(let i=0;i<NRr-1;i++){
+   for(let k=0;k<NSr;k++){
+    const kk2=(k+(i%2?NSr-1:1))%NSr;   /* diagonale a zig-zag */
+    items.push({kind:1,i:i,j:i+1,k1:k,k2:kk2,d:(Wp[i][k][2]+Wp[i+1][kk2][2])/2});
+   }
+  }
+  items.sort((p,r)=>p.d-r.d);
+
+  coreCtx.lineCap="round";coreCtx.lineJoin="round";
+  for(const it of items){
+   const pa=PP[it.i][it.k1],pb=PP[it.j][it.k2];
+   if(!pa||!pb)continue;
+   const dep=clamp((it.d+HLr)/(2*HLr),0,1);
+   coreCtx.beginPath();coreCtx.moveTo(pa.x,pa.y);coreCtx.lineTo(pb.x,pb.y);
+   if(it.kind===0){
+    /* costola longitudinale */
+    coreCtx.lineWidth=Math.max(.8,S*.042*(.5+dep*.85)*alphaMul);
+    coreCtx.strokeStyle=rgba(mix(SKEL_METAL_DARK,SKEL_METAL,.35+dep*.65),(.24+dep*.66)*alphaMul);
+    coreCtx.stroke();
+    if((it.k1%3)===0){
+     /* vena emissiva su una costola ogni tre */
+     coreCtx.lineWidth=Math.max(.6,S*.016*alphaMul);
+     coreCtx.strokeStyle=rgba(acc,(.18+.34*pulse)*alphaMul*(.3+dep*.7));
+     coreCtx.stroke();
+    }
+   }else{
+    /* controferramento diagonale */
+    coreCtx.lineWidth=Math.max(.6,S*.020*(.5+dep*.6)*alphaMul);
+    coreCtx.strokeStyle=rgba(mix(acc,[214,228,240],.45),(.10+.26*pulse)*alphaMul*(.25+dep*.75));
+    coreCtx.stroke();
+   }
+  }
+
+  /* anelli strutturali */
+  for(let i=0;i<NRr;i++){
+   const dep=clamp((Wp[i][0][2]+HLr)/(2*HLr),0,1);
+   const endR=(i===0||i===NRr-1);
+   bfPath(PP[i],true);
+   coreCtx.lineWidth=Math.max(1,S*(endR?.055:.036)*(.55+dep*.8)*alphaMul);
+   coreCtx.strokeStyle=rgba(mix(SKEL_METAL_DARK,SKEL_METAL,.45+dep*.55),(.34+dep*.56)*alphaMul);
+   coreCtx.stroke();
+   if(endR){
+    coreCtx.lineWidth=Math.max(.8,S*.020*alphaMul);
+    coreCtx.strokeStyle=rgba(acc,(.34+.36*pulse)*alphaMul);
+    coreCtx.stroke();
+   }
+  }
+
+  /* giunti luminosi sulle estremità */
+  for(let i=0;i<NRr;i++){
+   if(!(i===0||i===NRr-1))continue;
+   for(let k=0;k<NSr;k++){
+    const p=PP[i][k];
+    const rr=Math.max(1,S*.028*(i===0?1.3:1)*alphaMul);
+    coreCtx.beginPath();coreCtx.arc(p.x,p.y,rr,0,TAU);
+    coreCtx.fillStyle=rgba(mix(acc,[255,255,255],.35),(.45+.4*pulse)*alphaMul);
+    coreCtx.fill();
+   }
+  }
+ }
+
+ /* tubo principale */
+ tube(Rr,HL,5,8,1,1);
+
+ /* spine energetica lungo l'asse */
+ const p0=bfProject(skelPoint(flow,-HL*1.15,0,0),cx,cy,S);
+ const p1=bfProject(skelPoint(flow, HL*1.15,0,0),cx,cy,S);
+ coreCtx.save();
+ coreCtx.lineCap="round";
+ coreCtx.beginPath();coreCtx.moveTo(p0.x,p0.y);coreCtx.lineTo(p1.x,p1.y);
+ coreCtx.lineWidth=Math.max(1,S*.026);
+ coreCtx.strokeStyle=rgba(acc,.30+.34*pulse);
+ coreCtx.stroke();
+ coreCtx.restore();
+
+ /* nucleo centrale */
+ const rr=Math.max(2,S*(.20+near*.07));
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,rr);
+ g.addColorStop(0,"rgba(255,255,255,"+(.72+.22*pulse)+")");
+ g.addColorStop(.42,rgba(acc,.72));
+ g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,rr,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+}
+
+/* ------------------------------------------------------------
+   MINE — cinematic hazard object + rotazione veloce
+   ------------------------------------------------------------ */
+const MINE_SPIN=6.2;
+
+function coreMine(cx,cy,S,t,near,phase,glow="#ff2b5e"){
+ const zone=hexRGB(glow);
+ const cool=mix(zone,[150,210,255],.35);
+
+ const dir=Math.sin(phase*1.7)>=0?1:-1;
+ const spin=t*MINE_SPIN*dir+phase;
+ const pulse=.72+.28*Math.sin(t*5.8+phase);
+
+ coreCtx.save();
+ coreCtx.translate(cx,cy);
+
+ const haloR=S*(1.35+near*.35);
+ let g=coreCtx.createRadialGradient(0,0,S*.18,0,0,haloR);
+ g.addColorStop(0,`rgba(255,180,80,${.16*pulse})`);
+ g.addColorStop(.28,`rgba(255,64,38,${.12*pulse})`);
+ g.addColorStop(.58,`rgba(90,18,12,${.08*pulse})`);
+ g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.globalCompositeOperation="screen";
+ coreCtx.beginPath();coreCtx.arc(0,0,haloR,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+
+ coreCtx.globalCompositeOperation="source-over";
+ coreCtx.rotate(spin);
+
+ for(let i=0;i<3;i++){
+  const r=S*(.78+i*.16);
+  const a0=t*(.7+i*.22)+phase+i;
+  const a1=a0+Math.PI*(.85+i*.12);
+  coreCtx.beginPath();coreCtx.arc(0,0,r,a0,a1);
+  coreCtx.lineWidth=Math.max(1,S*(.035-i*.006));
+  coreCtx.strokeStyle=i===1?"rgba(255,120,50,.45)":"rgba(150,160,170,.35)";
+  coreCtx.stroke();
+  coreCtx.beginPath();coreCtx.arc(0,0,r,a0+Math.PI,a1+Math.PI);
+  coreCtx.lineWidth=Math.max(1,S*.025);
+  coreCtx.strokeStyle="rgba(0,0,0,.55)";
+  coreCtx.stroke();
+ }
+
+ const verts=[];
+ const N=18;
+ for(let i=0;i<N;i++){
+  const a=i/N*TAU+phase*.15;
+  const rough=1+.10*Math.sin(a*3+t*2.1+phase)+.07*Math.sin(a*7-t*1.4+phase*2)+.04*Math.sin(a*11+t*3.0);
+  const rr=S*.62*rough;
+  verts.push([Math.cos(a)*rr,Math.sin(a)*rr]);
+ }
+ bfPath(verts,true);
+ const bodyG=coreCtx.createRadialGradient(-S*.22,-S*.25,S*.05,0,0,S*.82);
+ bodyG.addColorStop(0,"rgb(86,76,68)");
+ bodyG.addColorStop(.35,"rgb(34,30,29)");
+ bodyG.addColorStop(.72,"rgb(12,10,11)");
+ bodyG.addColorStop(1,"rgb(2,2,3)");
+ coreCtx.fillStyle=bodyG;coreCtx.fill();
+ coreCtx.lineWidth=Math.max(1.2,S*.045);
+ coreCtx.strokeStyle="rgba(0,0,0,.78)";coreCtx.stroke();
+
+ coreCtx.save();
+ coreCtx.globalCompositeOperation="screen";
+ coreCtx.lineCap="round";
+ for(let i=0;i<7;i++){
+  const a=phase+i*TAU/7+Math.sin(t*1.7+i)*.12;
+  const r0=S*.12,r1=S*(.48+.08*Math.sin(t*3+i));
+  const x0=Math.cos(a)*r0,y0=Math.sin(a)*r0;
+  const x1=Math.cos(a+.28*Math.sin(t+i))*r1,y1=Math.sin(a+.28*Math.sin(t+i))*r1;
+  const mx=(x0+x1)*.5+Math.sin(t*8+i)*S*.06;
+  const my=(y0+y1)*.5+Math.cos(t*7+i)*S*.06;
+  coreCtx.beginPath();coreCtx.moveTo(x0,y0);coreCtx.quadraticCurveTo(mx,my,x1,y1);
+  coreCtx.lineWidth=Math.max(1,S*(.018+.006*Math.sin(t*9+i)));
+  coreCtx.strokeStyle=`rgba(255,${90+40*Math.sin(t*6+i)|0},30,${.34+.26*pulse})`;
+  coreCtx.shadowBlur=S*.12;
+  coreCtx.shadowColor="rgba(255,80,20,.9)";
+  coreCtx.stroke();
+ }
+ coreCtx.restore();
+
+ for(let i=0;i<5;i++){
+  const a=phase+i*TAU/5+t*.18;
+  const x=Math.cos(a)*S*.42,y=Math.sin(a)*S*.42;
+  const rot2=a+t*.2;
+  coreCtx.save();
+  coreCtx.translate(x,y);coreCtx.rotate(rot2);
+  coreCtx.beginPath();
+  coreCtx.moveTo(-S*.16,-S*.06);coreCtx.lineTo(S*.16,-S*.10);
+  coreCtx.lineTo(S*.11,S*.10);coreCtx.lineTo(-S*.14,S*.07);
+  coreCtx.closePath();
+  coreCtx.fillStyle="rgba(54,48,45,.78)";coreCtx.fill();
+  coreCtx.lineWidth=1;coreCtx.strokeStyle="rgba(0,0,0,.55)";coreCtx.stroke();
+  coreCtx.restore();
+ }
+
+ for(let i=0;i<6;i++){
+  const a=t*(.9+i*.13)+phase+i*1.7;
+  const rr=S*(.86+.12*Math.sin(t+i));
+  const p=bfProject(bfRotate([Math.cos(a)*rr/S,.35*Math.sin(a)*rr/S,Math.sin(a*1.3)*.55],.55,0,a*.2),0,0,S);
+  const sz=Math.max(1.2,S*(.035+.012*Math.sin(i+t)));
+  coreCtx.save();
+  coreCtx.translate(p.x,p.y);coreCtx.rotate(a*1.7+t);
+  coreCtx.beginPath();
+  coreCtx.moveTo(-sz,-sz*.4);coreCtx.lineTo(sz*.9,-sz);
+  coreCtx.lineTo(sz,sz*.7);coreCtx.lineTo(-sz*.8,sz);
+  coreCtx.closePath();
+  coreCtx.fillStyle="rgba(14,12,12,.92)";coreCtx.fill();
+  coreCtx.strokeStyle="rgba(255,120,50,.16)";coreCtx.stroke();
+  coreCtx.restore();
+ }
+
+ coreCtx.save();
+ coreCtx.globalCompositeOperation="screen";
+ const coreR=S*(.22+.04*pulse);
+ g=coreCtx.createRadialGradient(-coreR*.25,-coreR*.25,0,0,0,coreR);
+ g.addColorStop(0,"rgba(255,255,220,.95)");
+ g.addColorStop(.25,"rgba(255,160,70,.9)");
+ g.addColorStop(.58,"rgba(255,45,25,.55)");
+ g.addColorStop(1,"rgba(80,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(0,0,coreR,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+ coreCtx.globalCompositeOperation="source-over";
+ coreCtx.beginPath();coreCtx.arc(0,0,S*.095,0,TAU);
+ coreCtx.fillStyle="rgba(8,6,8,.88)";coreCtx.fill();
+ coreCtx.lineWidth=Math.max(1,S*.018);
+ coreCtx.strokeStyle="rgba(255,180,80,.55)";coreCtx.stroke();
+ coreCtx.restore();
+
+ coreCtx.rotate(-spin);
+
+ coreCtx.save();
+ coreCtx.globalCompositeOperation="screen";
+ coreCtx.globalAlpha=.18+.16*near;
+ coreCtx.lineWidth=Math.max(1,S*.035);
+ coreCtx.strokeStyle=rgba(cool,.7);
+ coreCtx.beginPath();coreCtx.arc(-S*.05,-S*.05,S*.66,Math.PI*1.05,Math.PI*1.68);
+ coreCtx.stroke();
+ coreCtx.restore();
+
+ const cyc=(t*1.1+phase)%1;
+ if(cyc<.72){
+  coreCtx.save();
+  coreCtx.globalCompositeOperation="screen";
+  coreCtx.globalAlpha=(1-cyc/.72)*.35;
+  coreCtx.beginPath();coreCtx.arc(0,0,S*(.7+cyc*1.25),0,TAU);
+  coreCtx.lineWidth=Math.max(1,S*.025);
+  coreCtx.strokeStyle="rgba(255,90,45,.75)";
+  coreCtx.stroke();
+  coreCtx.restore();
+ }
+
+ coreCtx.restore();
+}
+
+/* ------------------------------------------------------------
+   10. JELLY — oceano bioluminescente (zona 6)
+   Campana pulsante + tentacoli ondegghianti + nodi luminosi
+   ------------------------------------------------------------ */
+function coreJelly(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ const pulse=.86+.14*Math.sin(t*2.3+ph);
+ const R=S*.60*pulse,sq=.58+.12*Math.sin(t*2.3+ph+1.1);
+ bfHalo(cx,cy,S*1.02*pulse,glow,.26+near*.36);
+ /* campana: semi-ellisse con gradiente radiale */
+ const g=coreCtx.createRadialGradient(cx,cy-R*sq*.45,0,cx,cy,R*1.25);
+ g.addColorStop(0,"rgba(255,255,255,.92)");
+ g.addColorStop(.42,glow);
+ g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.save();
+ coreCtx.globalAlpha=.9;
+ coreCtx.beginPath();
+ coreCtx.ellipse(cx,cy,R,R*sq,0,Math.PI,TAU);
+ coreCtx.closePath();
+ coreCtx.fillStyle=g;
+ coreCtx.fill();
+ /* tentacoli */
+ const N=6;
+ coreCtx.lineWidth=Math.max(1,S*.035);
+ for(let i=0;i<N;i++){
+  const bx=cx+(i/(N-1)-.5)*R*1.5;
+  const sway=Math.sin(t*2.6+ph+i*1.3)*R*.28;
+  coreCtx.strokeStyle=glow;
+  coreCtx.globalAlpha=.45+.25*Math.sin(t*3+i);
+  coreCtx.beginPath();
+  coreCtx.moveTo(bx,cy);
+  coreCtx.quadraticCurveTo(bx+sway*.4,cy+R*.8,bx+sway,cy+R*1.55);
+  coreCtx.stroke();
+ }
+ /* nodi luminosi sul bordo della campana */
+ coreCtx.globalAlpha=1;
+ for(let i=0;i<=8;i++){
+  const a=Math.PI+i/8*Math.PI;
+  const dx=cx+Math.cos(a)*R*.92,dy=cy+Math.sin(a)*R*sq*.92;
+  const rr=Math.max(1,S*.05*(1+.3*Math.sin(t*4+i*2+ph)));
+  coreCtx.beginPath();coreCtx.arc(dx,dy,rr,0,TAU);
+  coreCtx.fillStyle="rgba(255,255,255,.85)";coreCtx.fill();
+ }
+ coreCtx.restore();
+}
+
+/* ------------------------------------------------------------
+   11. SHARD — canyon cristallino magenta (zona 7)
+   Cluster di octaedri in rotazione, ordine pittorico
+   ------------------------------------------------------------ */
+function coreShard(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ const tint=hexRGB(glow).map(v=>v*.16);
+ bfHalo(cx,cy,S*.95,glow,.24+near*.34);
+ const OCT=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+ const FAC=[[0,2,4],[2,1,4],[1,3,4],[3,0,4],[2,0,5],[1,2,5],[3,1,5],[0,3,5]];
+ const shards=[
+  {o:[0,0,0],s:1.0,rx:t*.55+ph,ry:t*.8,rz:0},
+  {o:[.78,.45,-.35],s:.5,rx:-t*.7,ry:t*.45+ph,rz:.4},
+  {o:[-.72,-.5,.25],s:.42,rx:t*.6+ph,ry:0,rz:-t*.5}
+ ];
+ const items=[];
+ for(const sh of shards){
+  const v3=OCT.map(v=>bfRotate([v[0]*sh.s+sh.o[0],v[1]*sh.s+sh.o[1],v[2]*sh.s+sh.o[2]],sh.rx,sh.ry,sh.rz));
+  for(const f of FAC){
+   const n=bfNormal(v3[f[0]],v3[f[1]],v3[f[2]]);
+   const zc=(v3[f[0]][2]+v3[f[1]][2]+v3[f[2]][2])/3;
+   items.push({n:n,zc:zc,v3:v3,f:f});
+  }
+ }
+ items.sort((A,B)=>A.zc-B.zc);
+ for(const it of items){
+  const pts=it.f.map(i=>bfProject(it.v3[i],cx,cy,S));
+  bfPath(pts,true);
+  coreCtx.fillStyle=bfShade(it.n,CRYSTAL_BASE,tint,42);
+  coreCtx.fill();
+  coreCtx.lineWidth=1;
+  coreCtx.strokeStyle="rgba(255,255,255,.28)";
+  coreCtx.stroke();
+ }
+ /* nucleo luminoso centrale */
+ const r=Math.max(1.5,S*(.16+near*.06));
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,"rgba(255,255,255,.95)");g.addColorStop(.4,glow);g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+}
+
+/* ------------------------------------------------------------
+   12. WRECK — orbita / vortice planetario (zona 8)
+   Relitto: scafo, pannelli, beacon lampeggianti, anello
+   ------------------------------------------------------------ */
+function coreWreck(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ const tint=hexRGB(glow).map(v=>v*.10);
+ /* palette fredda calibrata sul video: acciaio bluastro, pannelli navy,
+    bordo bianco; le luci sono accenti caldi/fredi con alone */
+ const HULL=[88,106,132], PANEL=[16,26,46];
+ bfHalo(cx,cy,S*.95,glow,.20+near*.28);
+ /* UNA sola matrice di attitudine per tutto il satellite:
+    scafo, ali e luci restano ancorati al frame del relitto */
+ const rx=t*.22+ph,ry=t*.34,rz=Math.sin(t*.13+ph)*.16;
+ const R=v=>bfRotate(v,rx,ry,rz);
+ /* scafo del satellite: sezione superellittica (parallelepipedo
+    arrotondato) estrusa lungo Z con cappucci bombati: silhouette
+    più complessa e realistica di un semplice parallelepipedo */
+ const M=14, EXP=2.6;
+ const prof=[];
+ for(let i=0;i<M;i++){
+  const a=i/M*TAU,c=Math.cos(a),s=Math.sin(a);
+  prof.push([Math.sign(c)*Math.pow(Math.abs(c),2/EXP)*.5,
+             Math.sign(s)*Math.pow(Math.abs(s),2/EXP)*.26]);
+ }
+ const zLev=[-.95,-.32,.32,.95], zSc=[.80,1,1,.80];
+ const hull=[];
+ for(let i=0;i<zLev.length;i++)
+  for(let k=0;k<M;k++)
+   hull.push([prof[k][0]*zSc[i],prof[k][1]*zSc[i],zLev[i]]);
+ const CI=zLev.length*M;
+ hull.push([0,0,-1.30]); /* centro cappuccio frontale */
+ hull.push([0,0, 1.30]); /* centro cappuccio posteriore */
+ const faces=[];
+ for(let i=0;i<zLev.length-1;i++)
+  for(let k=0;k<M;k++){
+   const k2=(k+1)%M;
+   faces.push([i*M+k,i*M+k2,(i+1)*M+k2,(i+1)*M+k]);
+  }
+ for(let k=0;k<M;k++){
+  const k2=(k+1)%M;
+  faces.push([k,k2,CI]);           /* cappuccio frontale */
+  faces.push([3*M+k2,3*M+k,CI+1]); /* cappuccio posteriore */
+ }
+ /* ali solari rigide, collegate al scafo da tralicci */
+ const wingL=[[-2.2,-.02,-.30],[-1.05,-.02,-.30],[-1.05,-.02,.30],[-2.2,-.02,.30]];
+ const wingR=[[1.05,-.02,-.30],[2.2,-.02,-.30],[2.2,-.02,.30],[1.05,-.02,.30]];
+ const mastL=[[-1.05,0,0],[-.5,0,0]], mastR=[[.5,0,0],[1.05,0,0]];
+ /* beacon ancorati allo scafo: posizioni coerenti col moto */
+ const beacons=[
+  {p:[0,.26,-.95],c:[255,90,110],f:3.1,o:0},
+  {p:[0,.26,.95],c:[255,190,120],f:2.3,o:2.1},
+  {p:[-.5,-.26,0],c:[150,220,255],f:1.7,o:4.2}
+ ];
+ const items=[];
+ for(const f of faces){
+  const vs=f.map(ix=>R(hull[ix]));
+  const n=bfNormal(vs[0],vs[1],vs[2]);
+  let zc=0; for(const v of vs) zc+=v[2]; zc/=vs.length;
+  items.push({pts:vs,n:n,zc:zc,base:HULL,gloss:30,edgeCol:"rgba(132,152,182,.16)"});
+ }
+ for(const w of [wingL,wingR]){
+  const a=R(w[0]),b=R(w[1]),c=R(w[2]),d=R(w[3]);
+  const n=bfNormal(a,b,c);
+  const zc=(a[2]+b[2]+c[2]+d[2])/4;
+  items.push({pts:[a,b,c,d],n:n,zc:zc,base:PANEL,gloss:64,edgeCol:"rgba(52,76,110,.22)"});
+ }
+ items.sort((A,B)=>A.zc-B.zc);
+ for(const it of items){
+  const pts=it.pts.map(v=>bfProject(v,cx,cy,S));
+  bfPath(pts,true);
+  coreCtx.fillStyle=bfShade(it.n,it.base,tint,it.gloss);
+  coreCtx.fill();
+  coreCtx.lineWidth=1;coreCtx.strokeStyle=it.edgeCol;coreCtx.stroke();
+ }
+ /* griglia celle solari sui pannelli */
+ coreCtx.lineWidth=Math.max(.6,S*.012);
+ coreCtx.strokeStyle="rgba(90,140,200,.28)";
+ for(const w of [wingL,wingR]){
+  for(let k=1;k<4;k++){
+   const q=k/4;
+   const e1=R([w[0][0]+(w[1][0]-w[0][0])*q,w[0][1],w[0][2]+(w[1][2]-w[0][2])*q]);
+   const e2=R([w[3][0]+(w[2][0]-w[3][0])*q,w[3][1],w[3][2]+(w[2][2]-w[3][2])*q]);
+   const p1=bfProject(e1,cx,cy,S),p2=bfProject(e2,cx,cy,S);
+   coreCtx.beginPath();coreCtx.moveTo(p1.x,p1.y);coreCtx.lineTo(p2.x,p2.y);coreCtx.stroke();
+  }
+ }
+ /* tralicci scafo-ali */
+ coreCtx.strokeStyle="rgba(190,205,225,.5)";
+ coreCtx.lineWidth=Math.max(1,S*.02);
+ for(const m of [mastL,mastR]){
+  const a=bfProject(R(m[0]),cx,cy,S),b=bfProject(R(m[1]),cx,cy,S);
+  coreCtx.beginPath();coreCtx.moveTo(a.x,a.y);coreCtx.lineTo(b.x,b.y);coreCtx.stroke();
+ }
+ /* beacon con alone: nucleo bianco + gradiente colorato */
+ for(const bc of beacons){
+  const blink=clamp(Math.sin(t*bc.f+ph+bc.o)*1.5,0,1);
+  if(blink<=.03)continue;
+  const pr=bfProject(R(bc.p),cx,cy,S);
+  const rr=Math.max(2,S*.14)*(.6+.4*blink);
+  const g=coreCtx.createRadialGradient(pr.x,pr.y,0,pr.x,pr.y,rr*2.4);
+  g.addColorStop(0,"rgba(255,255,255,"+(.95*blink)+")");
+  g.addColorStop(.3,"rgba("+bc.c[0]+","+bc.c[1]+","+bc.c[2]+","+(.6*blink)+")");
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  coreCtx.beginPath();coreCtx.arc(pr.x,pr.y,rr*2.4,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+ }
+}
+
+/* ------------------------------------------------------------
+   13. WISP — warp tunnel (zona 9)
+   Streak radiali + nucleo a fuso: velocità in speed lines
+   ------------------------------------------------------------ */
+function coreWisp(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ bfHalo(cx,cy,S*.8,glow,.28+near*.36);
+ const N=10;
+ coreCtx.save();
+ for(let i=0;i<N;i++){
+  const a=i/N*TAU+t*.9+ph;
+  const len=S*(1.05+.45*Math.sin(t*5+i*2.1+ph));
+  const x0=cx+Math.cos(a)*S*.16,y0=cy+Math.sin(a)*S*.16;
+  const x1=cx+Math.cos(a)*len,y1=cy+Math.sin(a)*len;
+  const g=coreCtx.createLinearGradient(x0,y0,x1,y1);
+  g.addColorStop(0,"rgba(255,255,255,.85)");
+  g.addColorStop(.3,glow);
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  coreCtx.strokeStyle=g;
+  coreCtx.lineWidth=Math.max(1,S*.055*(1.25-near*.5));
+  coreCtx.beginPath();coreCtx.moveTo(x0,y0);coreCtx.lineTo(x1,y1);coreCtx.stroke();
+ }
+ const r=Math.max(1.5,S*(.22+near*.10));
+ const g2=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g2.addColorStop(0,"rgba(255,255,255,.95)");g2.addColorStop(.45,glow);g2.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g2;coreCtx.fill();
+ coreCtx.restore();
+}
+
+/* ------------------------------------------------------------
+   14. EMBER — campo di lava (zona 10)
+   Nucleo incandescente + braci orbitali con scia + scintille
+   ------------------------------------------------------------ */
+function coreEmber(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ const pulse=.9+.1*Math.sin(t*6.3+ph);
+ bfHalo(cx,cy,S*.92*pulse,glow,.30+near*.40);
+ const r=Math.max(1.5,S*.34*pulse);
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,"rgba(255,244,214,.98)");
+ g.addColorStop(.38,glow);
+ g.addColorStop(1,"rgba(60,8,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+ /* braci orbitali con scia */
+ const N=7;
+ coreCtx.lineWidth=Math.max(1,S*.04);
+ for(let i=0;i<N;i++){
+  const a=t*(1.1+.09*i)+ph+i/N*TAU;
+  const rr=S*(.52+.24*Math.sin(t*1.7+i*2.2+ph));
+  const x0=cx+Math.cos(a-.38)*rr*1.04,y0=cy+Math.sin(a-.38)*rr*.82;
+  const x1=cx+Math.cos(a)*rr,y1=cy+Math.sin(a)*rr*.82;
+  const lg=coreCtx.createLinearGradient(x0,y0,x1,y1);
+  lg.addColorStop(0,"rgba(0,0,0,0)");lg.addColorStop(1,"rgba(255,190,120,.8)");
+  coreCtx.strokeStyle=lg;
+  coreCtx.beginPath();coreCtx.moveTo(x0,y0);coreCtx.lineTo(x1,y1);coreCtx.stroke();
+  coreCtx.beginPath();coreCtx.arc(x1,y1,Math.max(1,S*.05),0,TAU);
+  coreCtx.fillStyle="rgba(255,220,170,.9)";coreCtx.fill();
+ }
+ /* scintille flicker (deterministiche) */
+ for(let i=0;i<5;i++){
+  const s=Math.sin(t*9+i*7.3+ph)*.5+.5;
+  if(s<.5)continue;
+  const a=i*2.4+ph+t*.4;
+  const dx=cx+Math.cos(a)*S*(.8+.3*s),dy=cy+Math.sin(a)*S*(.66+.25*s);
+  coreCtx.beginPath();coreCtx.arc(dx,dy,Math.max(.8,S*.03*s),0,TAU);
+  coreCtx.fillStyle="rgba(255,150,60,"+(.5*s).toFixed(2)+")";coreCtx.fill();
+ }
+}
+
+/* ------------------------------------------------------------
+   15. SHELL — ammonite fossile (zona 11)
+   tubo spazzolato lungo una spirale archimedea: palette oca
+   con riflesso teal, giri di "costole" organic
+   ------------------------------------------------------------ */
+function coreShell(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ const OCHRE=[196,148,96],tint=hexRGB(glow).map(v=>v*.10);
+ bfHalo(cx,cy,S*.95,glow,.22+near*.30);
+ const rx=t*.21+ph*.7,ry=t*.16,rz=Math.sin(t*.11+ph)*.25;
+ const R=v=>bfRotate(v,rx,ry,rz);
+ const SEG=30,SIDES=6,TURNS=2.4;
+ const items=[];
+ let prev=null;
+ for(let i=0;i<=SEG;i++){
+  const u=i/SEG,ang=u*TAU*TURNS+ph,rad=.16+.84*u;
+  const C=[Math.cos(ang)*rad,Math.sin(ang)*rad,Math.sin(u*9+ph)*.06];
+  const tr=.045+.20*u;
+  const ring=[];
+  for(let k=0;k<SIDES;k++){
+   const b=k/SIDES*TAU,cb=Math.cos(b)*tr,sb=Math.sin(b)*tr;
+   ring.push([C[0]+Math.cos(ang)*cb,C[1]+Math.sin(ang)*cb,C[2]+sb]);
+  }
+  if(prev){
+   for(let k=0;k<SIDES;k++){
+    const k2=(k+1)%SIDES;
+    const a=R(prev[k]),b2=R(prev[k2]),c=R(ring[k2]),d=R(ring[k]);
+    const n=bfNormal(a,b2,c);
+    let zc=0;for(const v of [a,b2,c,d])zc+=v[2];zc/=4;
+    items.push({pts:[a,b2,c,d],n:n,zc:zc,base:OCHRE,gloss:22,edgeCol:"rgba(214,178,132,.14)"});
+   }
+  }
+  prev=ring;
+ }
+ items.sort((A,B)=>A.zc-B.zc);
+ for(const it of items){
+  const pts=it.pts.map(v=>bfProject(v,cx,cy,S));
+  bfPath(pts,true);
+  coreCtx.fillStyle=bfShade(it.n,it.base,tint,it.gloss);
+  coreCtx.fill();
+  coreCtx.lineWidth=1;coreCtx.strokeStyle=it.edgeCol;coreCtx.stroke();
+ }
+ /* nucleo spiralare luminoso */
+ const r=Math.max(1.5,S*(.20+near*.08));
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,"rgba(255,255,255,.9)");g.addColorStop(.4,glow);g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+}
+
+/* ------------------------------------------------------------
+   16. HAB — avamposto aurora (zona 12)
+   modulo habitat: scafo ardesia, tetto nevoso, finestre ambra
+   ancorate alle facce rivolte alla camera, antenna con beacon
+   ------------------------------------------------------------ */
+function coreHab(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ const SLATE=[30,40,54],SNOW=[176,192,208],tint=hexRGB(glow).map(v=>v*.06);
+ bfHalo(cx,cy,S*.9,glow,.20+near*.28);
+ const rx=t*.14+ph*.5,ry=t*.22;
+ const R=v=>bfRotate(v,rx,ry,0);
+ const hx=.62,hy=.40,hz=.42;
+ const hull=[[-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]];
+ const FACES=[
+  {f:[0,1,2,3],base:SLATE},{f:[5,4,7,6],base:SLATE},
+  {f:[1,5,6,2],base:SLATE},{f:[4,0,3,7],base:SLATE},
+  {f:[1,0,4,5],base:SLATE},{f:[3,2,6,7],base:SNOW}
+ ];
+ const items=[];
+ for(const fc of FACES){
+  const a=R(hull[fc.f[0]]),b=R(hull[fc.f[1]]),c=R(hull[fc.f[2]]),d=R(hull[fc.f[3]]);
+  const n=bfNormal(a,b,c);
+  let zc=0;for(const v of [a,b,c,d])zc+=v[2];zc/=4;
+  items.push({pts:[a,b,c,d],n:n,zc:zc,base:fc.base,gloss:fc.base===SNOW?6:8,edgeCol:"rgba(96,116,140,.16)",fc:fc});
+ }
+ items.sort((A,B)=>A.zc-B.zc);
+ const lerp=(p,q,u)=>[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u,p[2]+(q[2]-p[2])*u];
+ for(const it of items){
+  const pts=it.pts.map(v=>bfProject(v,cx,cy,S));
+  bfPath(pts,true);
+  coreCtx.fillStyle=bfShade(it.n,it.base,tint,it.gloss);
+  coreCtx.fill();
+  coreCtx.lineWidth=1;coreCtx.strokeStyle=it.edgeCol;coreCtx.stroke();
+  /* finestre ambra solo sulle facce rivolte alla camera */
+  if(it.n[2]>.15&&it.base!==SNOW){
+   const f=it.fc.f;
+   const A=R(hull[f[0]]),B=R(hull[f[1]]),C2=R(hull[f[2]]),D=R(hull[f[3]]);
+   for(let gy=0;gy<2;gy++)for(let gx=0;gx<3;gx++){
+    const fl=.55+.45*Math.sin(t*2.1+gx*1.7+gy*2.3+ph);
+    const u0=.18+gx*.26,u1=u0+.16,v0=.30+gy*.28,v1=v0+.18;
+    const q=[lerp(lerp(A,B,u0),lerp(D,C2,u0),v0),lerp(lerp(A,B,u1),lerp(D,C2,u1),v0),
+             lerp(lerp(A,B,u1),lerp(D,C2,u1),v1),lerp(lerp(A,B,u0),lerp(D,C2,u0),v1)];
+    const wp=q.map(v=>bfProject(v,cx,cy,S));
+    bfPath(wp,true);
+    coreCtx.fillStyle="rgba(255,150,60,"+(.5+.4*fl).toFixed(2)+")";
+    coreCtx.fill();
+   }
+  }
+ }
+ /* antenna + beacon teal */
+ const p1=bfProject(R([0,hy,0]),cx,cy,S),p2=bfProject(R([0,hy+.55,0]),cx,cy,S);
+ coreCtx.strokeStyle="rgba(190,205,225,.6)";coreCtx.lineWidth=Math.max(1,S*.02);
+ coreCtx.beginPath();coreCtx.moveTo(p1.x,p1.y);coreCtx.lineTo(p2.x,p2.y);coreCtx.stroke();
+ const blink=clamp(Math.sin(t*2.6+ph)*1.5,0,1);
+ if(blink>.05){
+  const rr=Math.max(2,S*.12)*(.6+.4*blink);
+  const g=coreCtx.createRadialGradient(p2.x,p2.y,0,p2.x,p2.y,rr*2.2);
+  g.addColorStop(0,"rgba(255,255,255,"+(.9*blink)+")");
+  g.addColorStop(.3,"rgba(79,227,193,"+(.6*blink)+")");
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  coreCtx.beginPath();coreCtx.arc(p2.x,p2.y,rr*2.2,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+ }
+}
+
+/* ------------------------------------------------------------
+   17. MAEL — occhio del vortice (zona 13)
+   nucleo nero + anello di schiuma, spirale di foam e detriti
+   orbitali: palette monocroma teal/bianco come il video
+   ------------------------------------------------------------ */
+function coreMael(cx,cy,S,t,near,glow,tg){
+ const ph=(tg&&tg._corePhase!==undefined)?tg._corePhase:0;
+ bfHalo(cx,cy,S*1.0,glow,.26+near*.34);
+ const r=S*.5;
+ const g=coreCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,"rgba(2,6,10,.98)");
+ g.addColorStop(.55,"rgba(4,10,16,.9)");
+ g.addColorStop(.75,"rgba(190,230,250,.55)");
+ g.addColorStop(1,"rgba(0,0,0,0)");
+ coreCtx.beginPath();coreCtx.arc(cx,cy,r,0,TAU);coreCtx.fillStyle=g;coreCtx.fill();
+ /* spirali di schiuma */
+ coreCtx.lineCap="round";
+ for(let i=0;i<5;i++){
+  const a0=t*.9+ph+i*TAU/5;
+  coreCtx.beginPath();
+  for(let k=0;k<=20;k++){
+   const q=k/20,ang=a0+q*2.2,rad=S*(.35+.75*q);
+   const x=cx+Math.cos(ang)*rad,y=cy+Math.sin(ang)*rad*.86;
+   k?coreCtx.lineTo(x,y):coreCtx.moveTo(x,y);
+  }
+  coreCtx.strokeStyle="rgba(220,240,250,"+(.22+.2*Math.sin(t*2+i)).toFixed(2)+")";
+  coreCtx.lineWidth=Math.max(1,S*.05*(1.2-near*.5));
+  coreCtx.stroke();
+ }
+ /* detriti orbitanti */
+ for(let i=0;i<6;i++){
+  const a=t*(1.2+.1*i)+ph+i*1.7;
+  const rad=S*(.5+.3*Math.sin(t*1.3+i*2));
+  const x=cx+Math.cos(a)*rad,y=cy+Math.sin(a)*rad*.85;
+  const sz=Math.max(1.5,S*.09*(1+.3*Math.sin(t*3+i)));
+  coreCtx.beginPath();
+  coreCtx.moveTo(x,y-sz);coreCtx.lineTo(x+sz*.8,y+sz*.6);coreCtx.lineTo(x-sz*.8,y+sz*.5);
+  coreCtx.closePath();
+  coreCtx.fillStyle="rgba(10,22,30,.9)";coreCtx.fill();
+  coreCtx.strokeStyle="rgba(200,235,255,.35)";coreCtx.lineWidth=1;coreCtx.stroke();
+ }
+}
+
+const CORE_FN={
+ iris:coreIris,
+ gyro:coreGyro,
+ singularity:coreSingularity,
+ crystal:coreCrystal,
+ tesseract:coreTesseract,
+ asteroid:coreAsteroid,
+ drone:coreDrone,
+ conduit:coreConduit,
+ skeleton:coreSkeletonTube,
+ jelly:coreJelly,
+ shard:coreShard,
+ wreck:coreWreck,
+ wisp:coreWisp,
+ ember:coreEmber,
+ shell:coreShell,
+ hab:coreHab,
+ mael:coreMael
+};
+
+/* ------------------------------------------------------------
+   CONTAINMENT NUCLEI
+   Un core difettoso NON deve più spegnere tutti i nuclei
+   (prima: setCores(false) -> bersagli e mine invisibili per
+   tutta la run). Ora il core in errore viene blacklisted e
+   sostituito da un fallback: i bersagli restano visibili.
+   ------------------------------------------------------------ */
+const CORE_FALLBACK=["tesseract","iris","gyro","asteroid","drone"];
+const CORE_BROKEN=Object.create(null);
+let coreErrors=0;
+
+function pickCoreName(name){
+ if(name&&CORE_FN[name]&&!CORE_BROKEN[name])return name;
+ for(const c of CORE_FALLBACK){
+  if(CORE_FN[c]&&!CORE_BROKEN[c])return c;
+ }
+ return"iris";
+}
+
+function resizeCoreLayer(){
+ if(!coresAvailable)return;
+ coreCanvas.width=Math.floor(W*DPR);
+ coreCanvas.height=Math.floor(H*DPR);
+ coreCanvas.style.width=W+"px";
+ coreCanvas.style.height=H+"px";
+ coreCtx.setTransform(DPR,0,0,DPR,0,0);
+}
+
+function renderCores(){
+ if(!coresAvailable)return;
+ coreCtx.clearRect(0,0,W,H);
+ if(!coresOn||state!=="playing")return;
+
+ const clip=currentClip();
+ const zoneCore=clip?clip.core:"asteroid";
+ const glow=(clip&&clip.glow)?clip.glow:"#9a6b43";
+ const t=performance.now()*.001;
+
+ for(const tg of targets){
+  const s=targetScreen(tg);
+  const margin=s.r*2.6;
+  if(s.sx<-margin||s.sx>W+margin||s.sy<-margin||s.sy>H+margin)continue;
+
+  if(tg._corePhase===undefined)tg._corePhase=Math.random()*TAU;
+  if(tg._coreSeed===undefined)tg._coreSeed=(Math.random()*0x7fffffff)|0;
+
+  const phase=tg._corePhase;
+  const near=clamp(1-(tg.z-.075)/(1.65-.075),0,1);
+  const isMine=(tg.type==="mine");
+  const coreName=isMine?"mine":pickCoreName(zoneCore);
+  const S=Math.max(3,s.r*CORE_SCALE*(CORE_SCALE_MULT[coreName]||1));
+
+  try{
+   if(isMine)coreMine(s.sx,s.sy,S,t,near,phase,glow);
+   else CORE_FN[coreName](s.sx,s.sy,S,t,near,glow,tg);
+  }catch(err){
+   coreErrors++;
+   if(coreErrors<=3)console.error("[CORE]",coreName,err);
+   if(!isMine){
+    CORE_BROKEN[coreName]=true;
+    const alt=pickCoreName(zoneCore);
+    toast("CORE '"+coreName+"' IN ERRORE — fallback: "+alt+"\nD = debug");
+    setStatus("ERRORE NUCLEO '"+coreName+"'\nfallback: "+alt+"\n"+(err&&err.message?err.message:String(err))+"\ncoreErrors:"+coreErrors,true);
+   }else if(coreErrors===1){
+    toast("CORE MINE IN ERRORE\nD = debug");
+    setStatus("ERRORE NUCLEO 'mine'\n"+(err&&err.message?err.message:String(err)),true);
+   }
+  }
+ }
+}
+
+/* ============================================================
+   FX CINEMATICI — esplosioni multi-layer
+   ------------------------------------------------------------
+   Un unico array "fx"; ogni oggetto ha una chiave "k".
+   Il disegno avviene a passate ordinate per compositing:
+     implode -> flash -> haze -> fire -> debris -> smoke
+     -> sparks -> embers -> shock -> chroma
+   Nessun asset esterno: solo Canvas 2D + gradienti radiali.
+   ------------------------------------------------------------
+   COLORE / PROFILO FX:
+   ogni esplosione usa il profilo della zona corrente
+   (currentFxProfile()). Di default il profilo è "warm"
+   (rampa termica + saturazione piena). Nelle zone listate in
+   FX_COLD_ZONES (zona 5) il profilo è "cold": rampa fredda
+   e saturazione bassissima (FX_COLD.sat).
+   Il colore del bersaglio entra come ENERGIA RESIDUA ed è
+   desaturato secondo il profilo.
+   ============================================================ */
+const FX_MAX=1600;
+
+function easeOut(t){return 1-Math.pow(1-t,3)}
+function easeOutQ(t){return 1-Math.pow(1-t,5)}
+
+/* fire ramp: temperatura del fuoco, NON il colore del bersaglio */
+const FIRE_STOPS=[
+ [0.00,255,255,252],
+ [0.08,255,252,236],
+ [0.18,255,232,178],
+ [0.32,255,186,96],
+ [0.48,255,120,40],
+ [0.64,232,58,20],
+ [0.80,122,26,14],
+ [1.00,26,20,20]
+];
+
+/* ICE ramp: esplosioni fredde, saturazione molto bassa */
+const ICE_STOPS=[
+ [0.00,248,252,255],
+ [0.10,231,243,251],
+ [0.24,203,223,237],
+ [0.40,167,195,214],
+ [0.58,126,156,178],
+ [0.76, 84,106,126],
+ [1.00, 25, 30, 37]
+];
+
+function fxRamp(stops,u){
+ const R=stops||FIRE_STOPS;
+ u=clamp(u,0,1);
+ for(let i=1;i<R.length;i++){
+  const s=R[i];
+  if(u<=s[0]){
+   const p=R[i-1];
+   const k=(u-p[0])/Math.max(1e-5,s[0]-p[0]);
+   return[p[1]+(s[1]-p[1])*k,p[2]+(s[2]-p[2])*k,p[3]+(s[3]-p[3])*k];
+  }
+ }
+ const l=R[R.length-1];
+ return[l[1],l[2],l[3]];
+}
+/* alias retrocompatibile */
+function fireRGB(u){return fxRamp(FIRE_STOPS,u)}
+
+/* profili colore FX */
+const FX_WARM={
+ name:"warm",ramp:FIRE_STOPS,sat:1,
+ core:[255,255,252],core2:[255,214,140],spark:[255,252,240],
+ hot:[255,150,60],inner:[255,150,70],deb:[16,14,13],
+ ab:["rgba(255,60,90,1)","rgba(60,220,255,1)"],
+ smokeBase:[36,32,30],smokeLit:[190,92,40],
+ impNode:[255,188,120],impGate:[255,190,120],impMine:[255,118,54],impDmg:[255,45,72],
+ impDmgHex:"#ff2b5e",graze:"#ff6a3d"
+};
+const FX_COLD={
+ name:"cold",ramp:ICE_STOPS,sat:.14,
+ core:[246,251,255],core2:[186,214,236],spark:[236,246,252],
+ hot:[138,172,196],inner:[132,170,198],deb:[13,16,19],
+ ab:["rgba(104,140,214,1)","rgba(186,214,240,1)"],
+ smokeBase:[26,30,34],smokeLit:[92,116,134],
+ impNode:[196,220,240],impGate:[178,206,230],impMine:[152,186,212],impDmg:[156,192,224],
+ impDmgHex:"#9dc0da",graze:"#93b7cf"
+};
+
+/* zone con esplosioni fredde / pochissimo saturate */
+const FX_COLD_ZONES=new Set(["zone_05","zone_08","zone_09","zone_13"]);
+
+function fxProfile(clip){
+ const id=clip?String(clip.id||""):"";
+ return FX_COLD_ZONES.has(id)?FX_COLD:FX_WARM;
+}
+function currentFxProfile(){return fxProfile(currentClip())}
+
+function fxPush(o){
+ if(fx.length>=FX_MAX)fx.splice(0,140);
+ fx.push(o);
+}
+
+/* età normalizzata con supporto al delay (per l'ordine flash/implosione) */
+function fxAGE(o){
+ const d=o.delay||0,el=o.maxLife-o.life;
+ if(el<d)return null;
+ return clamp((el-d)/Math.max(.001,o.maxLife-d),0,1);
+}
+
+function queueBurst(x,y,opt,delay){
+ if(fxQueue.length>26)return;
+ fxQueue.push({t:delay,x:x,y:y,opt:opt});
+}
+
+/* ------------------------------------------------------------
+   explode(x,y,{r,color,power,type,count,prof})
+   r     : raggio visivo base in px (di solito s.r del bersaglio)
+   color : colore del bersaglio -> energia residua (desaturata)
+   power : 0.5 node piccolo | 1 node | 1.7 gate | 2.2 mine
+   count : moltiplicatore di quantità (per hit parziali)
+   prof  : override del profilo colore (default: zona corrente)
+   ------------------------------------------------------------ */
+function explode(x,y,opt){
+ opt=opt||{};
+ const prof=opt.prof||currentFxProfile();
+ const type=opt.type||"node";
+ const R=Math.max(8,opt.r||30);
+ const accent=desatRGB(hexRGB(opt.color||"#ffa03c"),prof.sat);
+ const power=opt.power||1;
+ const mul=opt.count||1;
+ const q=v=>Math.max(1,Math.round(v*(fxCine?1:.42)*mul));
+
+ /* --- 0. implosione: l'aria si chiude prima del boom --- */
+ if(power>=.9){
+  fxPush({k:"implode",x:x,y:y,r0:R*2.9,r1:R*.18,life:.11,maxLife:.11,col:accent,core:prof.core});
+ }
+
+ /* --- 1. flash del nucleo (in ritardo sull'implosione) --- */
+ const Lflash=.14+power*.05;
+ fxPush({k:"flash",x:x,y:y,r:R*(1.25+power*1.15),life:Lflash,maxLife:Lflash,delay:.045,col:accent,core:prof.core,core2:prof.core2});
+
+ /* --- 2. haze: energia residua del bersaglio --- */
+ const Lhaze=.40+power*.14;
+ fxPush({k:"haze",x:x,y:y,r0:R*.70,r1:R*(2.4+power*1.3),life:Lhaze,maxLife:Lhaze,delay:.03,col:accent});
+
+ /* --- 3. fireball --- */
+ const nFire=q(2+Math.round(power*2.4));
+ for(let i=0;i<nFire;i++){
+  const a=Math.random()*TAU,d=Math.random()*R*.5,sp=(28+Math.random()*92)*(.5+power*.4);
+  const L=.30+Math.random()*.42;
+  fxPush({
+   k:"fire",x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,
+   vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-16,
+   r0:R*(.30+Math.random()*.28),
+   r1:R*(.95+Math.random()*.85)*(1+power*.22),
+   life:L,maxLife:L,
+   ramp:prof.ramp,core:prof.core,core2:prof.core2
+  });
+ }
+
+ /* --- 4. shockwave --- */
+ const nShock=q(1+(power>=1.4?1:0));
+ for(let i=0;i<nShock;i++){
+  const L=.30+i*.10+power*.07;
+  fxPush({
+   k:"shock",x:x,y:y,r0:R*.35,r1:R*(2.8+power*2.0)+i*R*.95,
+   life:L,maxLife:L,delay:i*.035,
+   w:(1.6+power*1.5)*(i?.68:1),col:accent,
+   white:prof.spark,inner:prof.inner
+  });
+ }
+
+ /* --- 5. aberrazione cromatica (finta lente da camera) --- */
+ if(fxCine&&power>=.8){
+  fxPush({k:"chroma",x:x,y:y,r0:R*.6,r1:R*(2.2+power*1.4),life:.34,maxLife:.34,w:1+power,col:accent,ab:prof.ab});
+ }
+
+ /* --- 6. scintille --- */
+ const nSpark=q(16+power*24);
+ for(let i=0;i<nSpark;i++){
+  const a=Math.random()*TAU,sp=(180+Math.random()*820)*(.55+power*.55);
+  const L=.16+Math.random()*.42;
+  fxPush({
+   k:"spark",x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+   life:L,maxLife:L,w:.9+Math.random()*2.3,
+   hot:.35+Math.random()*.65,tail:.016+Math.random()*.05,col:accent,
+   spark0:prof.spark
+  });
+ }
+
+ /* --- 7. braci --- */
+ const nEmb=q(8+power*15);
+ for(let i=0;i<nEmb;i++){
+  const a=Math.random()*TAU,sp=(40+Math.random()*240)*(.5+power*.5);
+  const L=.7+Math.random()*1.5;
+  fxPush({
+   k:"ember",x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-30,
+   life:L,maxLife:L,size:.7+Math.random()*2.2,
+   flick:Math.random()*TAU,sw:6+Math.random()*16,col:accent,
+   ramp:prof.ramp,core:prof.core
+  });
+ }
+
+ /* --- 8. fumo --- */
+ const nSmoke=q(3+power*5.5);
+ for(let i=0;i<nSmoke;i++){
+  const a=Math.random()*TAU,d=Math.random()*R*.6,sp=(16+Math.random()*58)*(.5+power*.4);
+  const L=.65+Math.random()*.95;
+  fxPush({
+   k:"smoke",x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,
+   vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-22,
+   r0:R*(.42+Math.random()*.30),
+   r1:R*(1.5+Math.random()*1.5)*(1+power*.35),
+   life:L,maxLife:L,rot:Math.random()*TAU,spin:(Math.random()-.5)*1.4,
+   tone:Math.random()*.35,col:accent,
+   sBase:prof.smokeBase,sLit:prof.smokeLit
+  });
+ }
+
+ /* --- 9. scheggi solidi --- */
+ const nDeb=q(4+power*7);
+ for(let i=0;i<nDeb;i++){
+  const a=Math.random()*TAU,sp=(140+Math.random()*520)*(.5+power*.55);
+  const L=.55+Math.random()*.85;
+  const verts=[],vn=3+((Math.random()*3)|0);
+  for(let v=0;v<vn;v++){
+   const va=v/vn*TAU,vr=.55+Math.random()*.75;
+   verts.push([Math.cos(va)*vr,Math.sin(va)*vr]);
+  }
+  fxPush({
+   k:"debris",x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-60,
+   size:R*(.05+Math.random()*.13)*(1+power*.3),
+   rot:Math.random()*TAU,spin:(Math.random()-.5)*14,
+   life:L,maxLife:L,verts:verts,col:accent,
+   hot:prof.hot,deb:prof.deb
+  });
+ }
+
+ /* --- 10. micro-detonazioni ritardate (solo sui grossi) --- */
+ if(power>=1.3&&fxCine){
+  const nSub=Math.round((power-1.1)*3);
+  for(let i=0;i<nSub;i++){
+   const a=Math.random()*TAU,d=R*(.6+Math.random()*1.1);
+   queueBurst(x+Math.cos(a)*d,y+Math.sin(a)*d,{
+    type:type,r:R*(.26+Math.random()*.28),color:opt.color,
+    power:.45+Math.random()*.40,count:.34,prof:prof
+   },.05+Math.random()*.30);
+  }
+ }
+}
+
+/* impact a livello "camera": shake + flash colorato + bloom + hitstop/slow */
+function cinematicImpact(x,y,col,power,stop,slow){
+ shake=Math.max(shake,9*power);
+ flash=Math.max(flash,clamp(.20+.30*power,0,1));
+ flashCol=col;
+ chroma=Math.max(chroma,clamp(.22*power,0,1));
+ bloom=Math.max(bloom,clamp(.45*power,0,1.5));
+ bloomCol=col;bloomX=x;bloomY=y;
+ if(stop)hitstop=Math.max(hitstop,stop);
+ if(slow)slowmo=Math.max(slowmo,slow);
+}
+
+function updateFX(dt){
+ /* micro-detonazioni in coda */
+ for(let i=fxQueue.length-1;i>=0;i--){
+  const it=fxQueue[i];it.t-=dt;
+  if(it.t<=0){fxQueue.splice(i,1);explode(it.x,it.y,it.opt)}
+ }
+
+ for(let i=fx.length-1;i>=0;i--){
+  const o=fx[i];
+  o.life-=dt;
+  if(o.life<=0){fx.splice(i,1);continue}
+  switch(o.k){
+   case "fire":{
+    o.x+=o.vx*dt;o.y+=o.vy*dt;
+    const d=Math.pow(.18,dt);o.vx*=d;o.vy=o.vy*d-26*dt;
+    break;
+   }
+   case "smoke":{
+    o.x+=o.vx*dt;o.y+=o.vy*dt;
+    const d=Math.pow(.22,dt);o.vx*=d;o.vy=o.vy*d-30*dt;
+    o.rot+=o.spin*dt;
+    break;
+   }
+   case "spark":{
+    o.x+=o.vx*dt;o.y+=o.vy*dt;
+    o.vy+=520*dt;
+    const d=Math.pow(.028,dt);o.vx*=d;o.vy*=d;
+    break;
+   }
+   case "ember":{
+    o.x+=o.vx*dt;o.y+=o.vy*dt;
+    o.vy+=110*dt;
+    const d=Math.pow(.34,dt);o.vx*=d;o.vy*=d;
+    o.x+=Math.sin((o.maxLife-o.life)*4+o.flick)*o.sw*dt;
+    break;
+   }
+   case "debris":{
+    o.x+=o.vx*dt;o.y+=o.vy*dt;
+    o.vy+=760*dt;
+    const d=Math.pow(.55,dt);o.vx*=d;o.vy*=d;
+    o.rot+=o.spin*dt;
+    break;
+   }
+  }
+ }
+}
+
+function drawFX(){
+ if(!fx.length)return;
+ ctx.save();
+
+ /* ---------- A. IMPLOSIONE ---------- */
+ ctx.globalCompositeOperation="lighter";
+ ctx.lineCap="round";
+ for(const o of fx){
+  if(o.k!=="implode")continue;
+  const p=1-o.life/o.maxLife;
+  const r=Math.max(1,o.r0+(o.r1-o.r0)*p*p);
+  ctx.globalAlpha=Math.sin(p*Math.PI)*.85;
+  ctx.lineWidth=Math.max(1,1.4+p*3.2);
+  ctx.strokeStyle=rgba(mix(o.col,o.core||[255,255,255],.65),1);
+  ctx.beginPath();ctx.arc(o.x,o.y,r,0,TAU);ctx.stroke();
+ }
+
+ /* ---------- B. FLASH DEL NUCLEO ---------- */
+ for(const o of fx){
+  if(o.k!=="flash")continue;
+  const p=fxAGE(o);if(p===null)continue;
+  const r=Math.max(1,o.r*(.35+easeOutQ(Math.min(1,p*1.55))*1.2));
+  const a=Math.pow(1-p,2.1);
+  const c0=o.core||[255,255,252];
+  const g=ctx.createRadialGradient(o.x,o.y,0,o.x,o.y,r);
+  g.addColorStop(0,rgba(c0,a));
+  g.addColorStop(.26,rgba(mix(c0,o.col,.35),a*.85));
+  g.addColorStop(.62,rgba(o.col,a*.34));
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.globalAlpha=1;ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(o.x,o.y,r,0,TAU);ctx.fill();
+ }
+
+ /* ---------- C. HAZE (energia del bersaglio) ---------- */
+ for(const o of fx){
+  if(o.k!=="haze")continue;
+  const p=fxAGE(o);if(p===null)continue;
+  const r=Math.max(1,o.r0+(o.r1-o.r0)*easeOut(p));
+  const a=(1-p)*(1-p)*.42;
+  const g=ctx.createRadialGradient(o.x,o.y,r*.22,o.x,o.y,r);
+  g.addColorStop(0,rgba(o.col,a*.32));
+  g.addColorStop(.60,rgba(o.col,a));
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(o.x,o.y,r,0,TAU);ctx.fill();
+ }
+
+ /* ---------- D. FIREBALL ---------- */
+ for(const o of fx){
+  if(o.k!=="fire")continue;
+  const p=1-o.life/o.maxLife;
+  const r=Math.max(1,o.r0+(o.r1-o.r0)*easeOutQ(Math.min(1,p*1.15)));
+  const ramp=o.ramp||FIRE_STOPS;
+  const col=fxRamp(ramp,p*.98);
+  const a=Math.pow(1-p,1.25)*.95;
+  const g=ctx.createRadialGradient(o.x,o.y,0,o.x,o.y,r);
+  g.addColorStop(0,rgba(col,a));
+  g.addColorStop(.34,rgba(fxRamp(ramp,Math.min(1,p+.18)),a*.72));
+  g.addColorStop(.70,rgba(fxRamp(ramp,Math.min(1,p+.44)),a*.26));
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(o.x,o.y,r,0,TAU);ctx.fill();
+  if(p<.34){
+   const k=1-p/.34,rc=Math.max(1,r*.44*k);
+   const c0=o.core||[255,255,250],c1=o.core2||[255,214,140];
+   const g2=ctx.createRadialGradient(o.x,o.y,0,o.x,o.y,rc);
+   g2.addColorStop(0,rgba(c0,.95*k));
+   g2.addColorStop(1,rgba(c1,0));
+   ctx.fillStyle=g2;
+   ctx.beginPath();ctx.arc(o.x,o.y,rc,0,TAU);ctx.fill();
+  }
+ }
+
+ /* ---------- E. SCHEGGI ---------- */
+ ctx.globalCompositeOperation="source-over";
+ ctx.globalAlpha=1;
+ for(const o of fx){
+  if(o.k!=="debris")continue;
+  const p=1-o.life/o.maxLife;
+  ctx.save();
+  ctx.translate(o.x,o.y);ctx.rotate(o.rot);
+  ctx.beginPath();
+  for(let i=0;i<o.verts.length;i++){
+   const v=o.verts[i];
+   if(i===0)ctx.moveTo(v[0]*o.size,v[1]*o.size);
+   else ctx.lineTo(v[0]*o.size,v[1]*o.size);
+  }
+  ctx.closePath();
+  ctx.fillStyle=rgba(o.deb||[16,14,13],(1-p*.85));
+  ctx.fill();
+  ctx.lineWidth=Math.max(1,o.size*.26);
+  ctx.strokeStyle=rgba(mix(o.col,o.hot||[255,150,60],.55),(1-p)*.85);
+  ctx.stroke();
+  ctx.restore();
+ }
+
+ /* ---------- F. FUMO ---------- */
+ for(const o of fx){
+  if(o.k!=="smoke")continue;
+  const p=1-o.life/o.maxLife;
+  const r=Math.max(1,o.r0+(o.r1-o.r0)*easeOut(p));
+  const a=(1-p)*(1-p)*.50;
+  const lit=(1-p)*(1-p)*.85; /* sottoilluminazione dal fuoco */
+  const sb=o.sBase||[36,32,30],sl=o.sLit||[190,92,40];
+  const c=[sb[0]+o.tone*44+lit*sl[0],sb[1]+o.tone*38+lit*sl[1],sb[2]+o.tone*34+lit*sl[2]];
+  const g=ctx.createRadialGradient(o.x,o.y,0,o.x,o.y,r);
+  g.addColorStop(0,rgba(c,a));
+  g.addColorStop(.55,rgba([c[0]*.55,c[1]*.55,c[2]*.55],a*.6));
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(o.x,o.y,r,0,TAU);ctx.fill();
+ }
+
+ /* ---------- G. SCINTILLE ---------- */
+ ctx.globalCompositeOperation="lighter";
+ for(const o of fx){
+  if(o.k!=="spark")continue;
+  const p=1-o.life/o.maxLife;
+  const a=clamp((1-p)*(1-p*.35),0,1);
+  const s0=o.spark0||[255,252,240];
+  const col=mix(s0,o.col,clamp(p*1.25+(1-o.hot)*.30,0,1));
+  ctx.strokeStyle=rgba(col,1);
+  const tx=o.x-o.vx*o.tail,ty=o.y-o.vy*o.tail;
+  ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(tx,ty);
+  ctx.globalAlpha=a*.22;ctx.lineWidth=Math.max(1,o.w*3.4);ctx.stroke();
+  ctx.globalAlpha=a;ctx.lineWidth=Math.max(.6,o.w*(1-p*.75));ctx.stroke();
+  if(p<.5){
+   ctx.globalAlpha=clamp((1-p*2)*.9,0,1);
+   ctx.fillStyle=rgba(s0,1);
+   ctx.beginPath();ctx.arc(o.x,o.y,Math.max(.8,o.w*.85),0,TAU);ctx.fill();
+  }
+ }
+
+ /* ---------- H. BRACI ---------- */
+ for(const o of fx){
+  if(o.k!=="ember")continue;
+  const p=1-o.life/o.maxLife;
+  const el=o.maxLife-o.life;
+  const fl=.55+.45*Math.sin(el*22+o.flick);
+  const a=clamp((1-p)*fl,0,1)*.95;
+  const col=fxRamp(o.ramp||FIRE_STOPS,.16+p*.55);
+  const r=Math.max(.6,o.size*(1-p*.4));
+  ctx.globalAlpha=a*.26;ctx.fillStyle=rgba(col,1);
+  ctx.beginPath();ctx.arc(o.x,o.y,r*3.2,0,TAU);ctx.fill();
+  ctx.globalAlpha=a;
+  ctx.fillStyle=rgba(mix(col,o.core||[255,255,240],.45),1);
+  ctx.beginPath();ctx.arc(o.x,o.y,r,0,TAU);ctx.fill();
+ }
+
+ /* ---------- I. SHOCKWAVE ---------- */
+ for(const o of fx){
+  if(o.k!=="shock")continue;
+  const p=fxAGE(o);if(p===null)continue;
+  const r=o.r0+(o.r1-o.r0)*easeOutQ(p);
+  const a=Math.pow(1-p,1.6);
+  ctx.strokeStyle=rgba(o.col,1);
+  ctx.globalAlpha=a*.30;
+  ctx.lineWidth=Math.max(1,o.w*4.2*(1-p*.6));
+  ctx.beginPath();ctx.arc(o.x,o.y,Math.max(1,r),0,TAU);ctx.stroke();
+  ctx.globalAlpha=a*.85;
+  ctx.lineWidth=Math.max(.8,o.w*(1-p*.5));
+  ctx.strokeStyle=rgba(mix(o.white||[255,246,225],o.col,Math.min(1,.25+p*.9)),1);
+  ctx.beginPath();ctx.arc(o.x,o.y,Math.max(1,r),0,TAU);ctx.stroke();
+  if(p>.16){
+   const q2=(p-.16)/.84;
+   ctx.globalAlpha=(1-q2)*.30;
+   ctx.lineWidth=Math.max(1,o.w*2.6*q2);
+   ctx.strokeStyle=rgba(o.inner||[255,150,70],1);
+   ctx.beginPath();ctx.arc(o.x,o.y,Math.max(1,r*.84),0,TAU);ctx.stroke();
+  }
+ }
+
+ /* ---------- J. ABERRAZIONE CROMATICA ---------- */
+ for(const o of fx){
+  if(o.k!=="chroma")continue;
+  const p=1-o.life/o.maxLife;
+  const r=o.r0+(o.r1-o.r0)*easeOutQ(p);
+  const off=o.w*2.6*p;
+  const ab=o.ab||["rgba(255,60,90,1)","rgba(60,220,255,1)"];
+  ctx.globalAlpha=(1-p)*(1-p)*.55;
+  ctx.lineWidth=Math.max(1,o.w*(1-p*.7));
+  ctx.strokeStyle=ab[0];
+  ctx.beginPath();ctx.arc(o.x+off,o.y,Math.max(1,r),0,TAU);ctx.stroke();
+  ctx.strokeStyle=ab[1];
+  ctx.beginPath();ctx.arc(o.x-off,o.y,Math.max(1,r),0,TAU);ctx.stroke();
+ }
+
+ ctx.globalAlpha=1;
+ ctx.globalCompositeOperation="source-over";
+ ctx.restore();
+}
+
+/* ============================== VIDEO ============================== */
+function preloadClip(clip){
+ return new Promise(res=>{
+  const v=document.createElement("video");let done=false;
+  const finish=ok=>{if(done)return;done=true;
+   if(ok){
+    clip.duration=isFinite(v.duration)&&v.duration>0?v.duration:clip.duration;
+    clip.videoWidth=v.videoWidth;clip.videoHeight=v.videoHeight;
+   }
+   res(ok)
+  };
+  const to=setTimeout(()=>{console.warn("[PRELOAD] timeout",clip.video);finish(false)},15000);
+  v.muted=true;v.playsInline=true;v.preload="auto";
+  v.onloadedmetadata=()=>{clearTimeout(to);finish(true)};
+  v.onerror=()=>{clearTimeout(to);console.warn("[PRELOAD] missing",clip.video);finish(false)};
+  v.src=clip.video;v.load();
+ });
+}
+
+async function preloadAll(){
+ state="loading";overlay.classList.remove("hidden");
+ overlayTitle.textContent="NULLPOINT";overlayMsg.textContent="CARICAMENTO VIDEO...";
+ playableClips=[];
+ for(const c of CLIPS){
+  const ok=await preloadClip(c);if(ok)playableClips.push(c);
+  overlayMsg.textContent="CARICAMENTO VIDEO... "+playableClips.length+"/"+CLIPS.length;
+ }
+ if(playableClips.length===0){
+  state="menu";overlayTitle.textContent="NO VIDEO";
+  overlayMsg.textContent="Nessuna clip caricata. Controlla clips/zone01.mp4";
+  setStatus("NESSUNA CLIP CARICATA",true);return;
+ }
+ state="menu";overlayTitle.textContent="NULLPOINT";
+ menuMessage();
+ if(zoneSelectOpen)buildZoneSelect();
+ setStatus("VIDEO PRONTI\n"+playableClips.map(c=>c.id+":"+c.core).join("\n"));
+ updateHud();
+}
+
+function ensureClipReady(index,slotIndex){
+ return new Promise(res=>{
+  const clip=playableClips[index],v=slots[slotIndex];
+  if(!clip||!v){res(null);return}
+  applyAudioPrefs();
+  if(v.dataset.clipId===clip.id&&v.readyState>=2){try{v.currentTime=0}catch(e){}res(v);return}
+  let done=false;
+  const finish=ok=>{if(done)return;done=true;v.removeEventListener("loadeddata",ok2);v.removeEventListener("canplay",ok2);v.removeEventListener("error",err2);res(ok?v:null)};
+  const ok2=()=>{if(isFinite(v.duration)&&v.duration>0)clip.duration=v.duration;v.dataset.clipId=clip.id;finish(true)};
+  const err2=()=>{console.warn("[VIDEO] error",clip.video);setStatus("VIDEO ERROR\n"+clip.video,true);finish(false)};
+  const to=setTimeout(()=>finish(false),15000);
+  v.addEventListener("loadeddata",ok2,{once:true});
+  v.addEventListener("canplay",ok2,{once:true});
+  v.addEventListener("error",err2,{once:true});
+  v.dataset.clipId=clip.id;v.src=clip.video;v.load();
+ });
+}
+
+async function startRun(){
+ if(!playableClips.length)return;
+ ensureAudio();closeZoneSelect();
+
+ /* la zona di partenza è scelta con l'easter egg SHIFT+Q */
+ const z0=Math.min(Math.max(0,startZone|0),playableClips.length-1);
+
+ state="loading";overlay.classList.remove("hidden");overlayTitle.textContent="NULLPOINT";overlayMsg.textContent="SINCRONIZZAZIONE...";
+ score=0;combo=1;integrity=4;zoneIndex=z0;targets=[];particles=[];tracers=[];rings=[];
+ fx.length=0;fxQueue.length=0;
+ shake=0;flash=0;chroma=0;hitstop=0;slowmo=0;bloom=0;
+ flashCol=[0,229,255];bloomCol=[255,170,80];
+ lastBeat=0;transitioning=false;
+ const first=await ensureClipReady(z0,0);
+ if(!first){state="menu";overlayTitle.textContent="ERROR";overlayMsg.textContent="Clip iniziale non disponibile.";return}
+ if(playableClips.length>z0+1)await ensureClipReady(z0+1,1);
+ activeSlot=0;slots.forEach((v,i)=>v.classList.toggle("active",i===0));
+ try{slots[0].currentTime=0}catch(e){}
+ state="playing";overlay.classList.add("hidden");safePlay(slots[0]);updateHud();preloadNextClip();
+}
+function preloadNextClip(){
+ const ni=zoneIndex+1;if(ni>=playableClips.length)return;
+ ensureClipReady(ni,standbySlot()).then(v=>{if(v){try{v.currentTime=0;v.pause()}catch(e){}}})
+}
+async function transitionToNextClip(){
+ if(transitioning||state!=="playing")return;
+ const ni=zoneIndex+1;
+ if(ni>=playableClips.length){completeRun();return}
+ transitioning=true;playTransition();
+ const from=slots[activeSlot],to=slots[standbySlot()];
+ const v=await ensureClipReady(ni,standbySlot());
+ if(!v){transitioning=false;completeRun();return}
+ try{v.currentTime=0}catch(e){}
+ safePlay(to);to.classList.add("active");from.classList.remove("active");
+ setTimeout(()=>{
+  activeSlot=standbySlot();zoneIndex=ni;lastBeat=0;targets=[];fxQueue.length=0;transitioning=false;
+  try{from.pause()}catch(e){}
+  updateHud();preloadNextClip();applyAudioPrefs();
+ },280);
+}
+function scheduleEventsFromVideo(){
+ if(state!=="playing"||transitioning)return;
+ const clip=currentClip();if(!clip)return;
+ const v=activeVideo(),t=v.currentTime||0,prev=lastBeat;
+ if(t<prev-.25){lastBeat=t;return}
+ for(const e of clip.events||[])if(prev<=e.t&&e.t<t)spawnTarget(e.type,e.x,e.y,clip.speedMult||1,MOTION[clip.id],clip.radiusMult||1);
+ lastBeat=t;
+}
+function checkClipEnd(){
+ if(state!=="playing"||transitioning)return;
+ const clip=currentClip(),v=activeVideo();
+ if(!clip||!v)return;
+ if(v.ended||v.currentTime>=getClipDuration(clip)-.18)transitionToNextClip();
+}
+
+/* ============================== GAME ============================== */
+function resize(){
+ DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+ canvas.width=Math.floor(W*DPR);canvas.height=Math.floor(H*DPR);canvas.style.width=W+"px";canvas.style.height=H+"px";
+ ctx.setTransform(DPR,0,0,DPR,0,0);resizeCoreLayer();
+}
+
+function spawnTarget(type,x,y,speedMult=1,mo,rMult=1){
+ const cfg=TARGETS[type]||TARGETS.node;
+ const spread=(mo&&mo.spread!==undefined)?mo.spread:1;
+ const yb=(mo&&mo.yb)?mo.yb:0;
+ const bx=x*spread,by=y*spread+yb;
+ targets.push({type:type,x:bx,y:by,z:1.65,hp:cfg.hp,maxHp:cfg.hp,radius:cfg.radius*rMult,speed:cfg.speed*speedMult*((mo&&mo.rush)?mo.rush:1),color:cfg.color,score:cfg.score,wobble:Math.random()*TAU,_corePhase:undefined,_coreSeed:undefined,_rockMesh:null,_droneMesh:null,mo:mo||null,bx:bx,by:by,age:0,ph:Math.random()*TAU});
+}
+function targetScreen(tg){const z=Math.max(tg.z,.055);return{sx:W/2+(tg.x*W*.42)/z,sy:H/2+(tg.y*H*.32)/z,r:tg.radius/z}}
+function hitTarget(sx,sy,r){return Math.hypot(mouse.x-sx,mouse.y-sy)<r*1.18}
+
+function shoot(){
+ if(state!=="playing")return;
+ ensureAudio();playShot();
+ const sorted=[...targets].sort((a,b)=>a.z-b.z);
+ for(const tg of sorted){
+  const s=targetScreen(tg);
+  if(hitTarget(s.sx,s.sy,s.r)){spawnTracer(s.sx,s.sy,true);processHit(tg);return}
+ }
+ spawnTracer(mouse.x,mouse.y,false);missShot();
+}
+
+function processHit(tg){
+ const s=targetScreen(tg),idx=targets.indexOf(tg);
+ const prof=currentFxProfile();
+
+ if(tg.type==="mine"){
+  if(idx>=0)targets.splice(idx,1);
+  combo=1;integrity--;
+  playMine();playBoom(1.75);
+  explode(s.sx,s.sy,{type:"mine",r:s.r*1.35,color:"#ff6a2b",power:2.2});
+  cinematicImpact(s.sx,s.sy,prof.impMine,1.45,.13,.30);
+  if(integrity<=0)endGame();
+  updateHud();return;
+ }
+
+ tg.hp--;
+
+ if(tg.hp<=0){
+  if(idx>=0)targets.splice(idx,1);
+  score+=Math.round(tg.score*combo);combo=Math.min(16,combo+1);
+  const gate=tg.type==="gate";
+  const acc=hexRGB(tg.color);
+
+  if(gate){
+   explode(s.sx,s.sy,{type:"gate",r:s.r*1.28,color:tg.color,power:1.75});
+   playGateKill();playBoom(1.25);
+   cinematicImpact(s.sx,s.sy,mix(acc,prof.impGate,.55),1.15,.085,.22);
+  }else{
+   explode(s.sx,s.sy,{type:"node",r:s.r*1.05,color:tg.color,power:.95});
+   playHit();playBoom(.55);
+   cinematicImpact(s.sx,s.sy,prof.impNode,.62,.045,0);
+  }
+ }else{
+  score+=Math.round(25*combo);
+  playGateHit();
+  explode(s.sx,s.sy,{type:"node",r:s.r*.52,color:tg.color,power:.45,count:.5});
+  shake=Math.max(shake,4);
+  flash=Math.max(flash,.16);
+  flashCol=mix(hexRGB(tg.color),prof.core,.45);
+ }
+ updateHud();
+}
+
+function missShot(){combo=1;chroma=Math.max(chroma,.8);updateHud()}
+
+function damagePlayer(a){
+ if(state!=="playing")return;
+ const prof=currentFxProfile();
+ integrity-=a;combo=1;
+ playDamage();playBoom(1.15);
+ explode(W*.5,H*.5,{type:"mine",r:Math.min(W,H)*.13,color:"#ff2b5e",power:1.5});
+ cinematicImpact(W*.5,H*.5,prof.impDmg,1.30,.10,.26);
+ spawnRing(W/2,H/2,prof.impDmgHex,40,Math.max(W,H)*.55,.45);
+ if(integrity<=0)endGame();
+ updateHud();
+}
+
+/* burst() mantenuta come API legacy: ora delega al sistema FX */
+function burst(x,y,color,count=18){
+ explode(x,y,{r:24+count*.6,color:color||"#ffa03c",power:.7,count:count/18});
+}
+
+function spawnTracer(x,y,hit){tracers.push({x0:W*.5,y0:H*1.06,x1:x,y1:y,life:.09,maxLife:.09,hit:!!hit})}
+function spawnRing(x,y,color,r0,r1,dur){rings.push({x:x,y:y,color:color,r0:r0,r1:r1,life:dur,maxLife:dur})}
+function passDistance(s){
+ const dx=Math.max(0,Math.abs(s.sx-W*.5)-(W*.5+s.r));
+ const dy=Math.max(0,Math.abs(s.sy-H*.5)-(H*.5+s.r));
+ return Math.hypot(dx,dy);
+}
+function grazeTarget(px,py){score+=15;chroma=Math.max(chroma,.18);playGraze();spawnRing(px,py,"#8ef7d8",8,96,.26);updateHud()}
+function endGame(){
+ state="gameover";const isBest=score>best;if(isBest){best=score;localStorage.setItem("nullpoint_best",String(best))}
+ overlayTitle.textContent="SIGNAL LOST";overlayMsg.textContent="SCORE "+score+(isBest?" — NUOVO RECORD":"")+" — CLICK PER RIPROVARE";
+ overlay.classList.remove("hidden");applyAudioPrefs();updateHud();
+}
+function completeRun(){
+ state="complete";const isBest=score>best;if(isBest){best=score;localStorage.setItem("nullpoint_best",String(best))}
+ overlayTitle.textContent="SIGNAL STABLE";overlayMsg.textContent="RUN COMPLETE — SCORE "+score+(isBest?" — NUOVO RECORD":"")+" — CLICK PER RIPROVARE";
+ overlay.classList.remove("hidden");applyAudioPrefs();updateHud();
+}
+
+function update(dt){
+ scheduleEventsFromVideo();checkClipEnd();
+
+ /* time scale cinematografica: freeze breve + slow-mo più lungo */
+ const ts=hitstop>0?.10:(slowmo>0?.45:1);
+ const gdt=dt*ts;
+
+ if(state==="playing"){
+  const prof=currentFxProfile();
+  for(let i=targets.length-1;i>=0;i--){
+   const tg=targets[i];tg.z-=tg.speed*gdt;tg.wobble+=gdt*2.4;
+   /* motion profile di zona: deriva + fluttuazione + spirale */
+   if(tg.mo){
+    tg.age+=gdt;
+    const m=tg.mo,a=tg.age,p=tg.ph;
+    const bx=tg.bx+Math.sin(a*m.driftF+p)*m.drift;
+    const by=tg.by+Math.cos(a*m.bobF+p*1.7)*m.bob;
+    if(m.swirl){const ang=a*m.swirl,ca=Math.cos(ang),sa=Math.sin(ang);tg.x=bx*ca-by*sa;tg.y=bx*sa+by*ca}
+    else{tg.x=bx;tg.y=by}
+   }
+   if(tg.z>PASS_Z)continue;
+   targets.splice(i,1);
+   const s=targetScreen(tg),d=passDistance(s),px=clamp(s.sx,24,W-24),py=clamp(s.sy,24,H-24);
+   if(tg.type==="mine"){
+    if(d<PASS_GRAZE){chroma=Math.max(chroma,.4);spawnRing(px,py,prof.graze,12,190,.3)}
+    continue;
+   }
+   if(d<=0){damagePlayer(1);if(state!=="playing")return}
+   else if(d<=PASS_GRAZE)grazeTarget(px,py);
+  }
+ }
+
+ for(let i=particles.length-1;i>=0;i--){
+  const p=particles[i];p.x+=p.vx*gdt;p.y+=p.vy*gdt;p.vx*=Math.pow(.05,gdt);p.vy*=Math.pow(.05,gdt);p.life-=gdt;
+  if(p.life<=0)particles.splice(i,1);
+ }
+ for(let i=tracers.length-1;i>=0;i--){tracers[i].life-=dt;if(tracers[i].life<=0)tracers.splice(i,1)}
+ for(let i=rings.length-1;i>=0;i--){rings[i].life-=dt;if(rings[i].life<=0)rings.splice(i,1)}
+
+ /* gli FX usano il tempo rallentato così l'esplosione vive lo slow-mo */
+ updateFX(gdt);
+
+ hitstop=Math.max(0,hitstop-dt);
+ slowmo=Math.max(0,slowmo-dt);
+ shake=Math.max(0,shake-dt*28);
+ flash=Math.max(0,flash-dt*2.8);
+ chroma=Math.max(0,chroma-dt*2.4);
+ bloom=Math.max(0,bloom-dt*2.4);
+ dbgTimer+=dt;if(dbgTimer>.2){dbgTimer=0;refreshDebug()}
+}
+const PASS_Z=.075,PASS_GRAZE=220;
+
+/* ============================== DRAW ============================== */
+function drawTarget(tg){
+ const{sx,sy,r}=targetScreen(tg),x=sx+Math.sin(tg.wobble)*r*.035,y=sy+Math.cos(tg.wobble*1.3)*r*.035;
+ ctx.save();ctx.shadowBlur=18;ctx.shadowColor=tg.color;ctx.strokeStyle=tg.color;ctx.fillStyle=tg.color;ctx.lineWidth=Math.max(1.5,r*.035);
+ if(tg.type==="mine"){ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.stroke();ctx.beginPath();ctx.moveTo(x-r*.55,y-r*.55);ctx.lineTo(x+r*.55,y+r*.55);ctx.moveTo(x+r*.55,y-r*.55);ctx.lineTo(x-r*.55,y+r*.55);ctx.stroke()}
+ else{ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.stroke();ctx.beginPath();ctx.arc(x,y,r*.58,0,TAU);ctx.stroke();if(tg.maxHp>1){const hp=tg.hp/tg.maxHp;ctx.beginPath();ctx.arc(x,y,r*1.18,-Math.PI/2,-Math.PI/2+TAU*hp);ctx.stroke()}}
+ ctx.restore();
+}
+function drawCrosshair(){
+ const{x,y}=mouse,r=18+Math.sin(performance.now()*.006)*2;
+ ctx.save();ctx.strokeStyle="#00e5ff";ctx.lineWidth=2;ctx.shadowBlur=16;ctx.shadowColor="#00e5ff";
+ ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(x-r*1.7,y);ctx.lineTo(x-r*.45,y);ctx.moveTo(x+r*.45,y);ctx.lineTo(x+r*1.7,y);ctx.moveTo(x,y-r*1.7);ctx.lineTo(x,y-r*.45);ctx.moveTo(x,y+r*.45);ctx.lineTo(x,y+r*1.7);ctx.stroke();
+ ctx.restore();
+}
+function drawParticles(){
+ ctx.save();for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.maxLife);ctx.fillStyle=p.color;ctx.shadowBlur=10;ctx.shadowColor=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,TAU);ctx.fill()}ctx.restore();
+}
+function drawTracers(){
+ if(!tracers.length)return;ctx.save();ctx.lineCap="round";
+ for(const tr of tracers){const a=clamp(tr.life/tr.maxLife,0,1);ctx.globalAlpha=a*(tr.hit?.85:.45);ctx.strokeStyle=tr.hit?"#fff":"#00e5ff";ctx.shadowBlur=14;ctx.shadowColor=tr.hit?"#fff":"#00e5ff";ctx.lineWidth=Math.max(1,3.5*a);ctx.beginPath();ctx.moveTo(tr.x0,tr.y0);ctx.lineTo(tr.x1,tr.y1);ctx.stroke()}ctx.restore();
+}
+function drawRings(){
+ if(!rings.length)return;ctx.save();
+ for(const rg of rings){const p=1-clamp(rg.life/rg.maxLife,0,1),e=1-Math.pow(1-p,3),r=rg.r0+(rg.r1-rg.r0)*e;ctx.globalAlpha=(1-p)*.9;ctx.strokeStyle=rg.color;ctx.shadowBlur=16;ctx.shadowColor=rg.color;ctx.lineWidth=Math.max(1,4*(1-p));ctx.beginPath();ctx.arc(rg.x,rg.y,Math.max(1,r),0,TAU);ctx.stroke()}ctx.restore();
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);ctx.save();
+ if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ if(neonTargetsOn&&state==="playing"){
+  const sorted=[...targets].sort((a,b)=>b.z-a.z);
+  for(const tg of sorted)drawTarget(tg);
+ }
+ drawRings();drawTracers();drawParticles();
+ drawFX();
+ if(state==="playing"||state==="menu")drawCrosshair();
+ ctx.restore();
+
+ /* bloom screen-space dell'esplosione (colore dell'impatto) */
+ if(bloom>0){
+  ctx.save();ctx.globalCompositeOperation="lighter";
+  const rr=Math.max(W,H)*.72;
+  const g=ctx.createRadialGradient(bloomX,bloomY,0,bloomX,bloomY,rr);
+  g.addColorStop(0,rgba(bloomCol,bloom*.40));
+  g.addColorStop(.30,rgba(bloomCol,bloom*.15));
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.restore();
+ }
+
+ /* flash globale colorato */
+ if(flash>0){
+  ctx.save();ctx.globalCompositeOperation="lighter";
+  ctx.globalAlpha=flash*.20;ctx.fillStyle=rgba(flashCol,1);
+  ctx.fillRect(0,0,W,H);ctx.restore();
+ }
+
+ if(chroma>0){ctx.save();ctx.globalAlpha=chroma*.18;ctx.globalCompositeOperation="screen";ctx.fillStyle="#ff2b5e";ctx.fillRect(chroma*5,0,W,H);ctx.restore()}
+}
+
+function updateHud(){
+ scoreEl.textContent=score;comboEl.textContent="x"+combo;integrityEl.textContent=Math.max(0,integrity);bestEl.textContent=best;
+ zoneEl.textContent=playableClips.length===0?"0/0":(zoneIndex+1)+"/"+playableClips.length;
+}
+function audioTrackReport(){
+ const v=activeVideo();
+ if(!v)return"n/d";
+ if(typeof v.webkitAudioDecodedByteCount!=="number")return"n/d";
+ if(v.muted)return"sconosciuto";
+ if(v.paused)return"in attesa";
+ return v.webkitAudioDecodedByteCount>0?"OK "+Math.round(v.webkitAudioDecodedByteCount/1024)+" KB":"0 byte";
+}
+function refreshDebug(){
+ if(dbgEl.classList.contains("hidden"))return;
+ const clip=currentClip(),v=activeVideo();
+ if(!clip||!v){setStatus("NULLPOINT v0.7.0\nstate "+state+"\nclip "+playableClips.length+"/"+CLIPS.length+"\nnuclei "+(coresAvailable?"OK":"KO"));return}
+ setStatus(
+ "NULLPOINT v0.7.0\n"+
+ "state: "+state+(transitioning?" / transition":"")+(slowmo>0?" / slow-mo":"")+(hitstop>0?" / hitstop":"")+
+ "\nzone: "+clip.id+" core: "+clip.core+
+ "\ntime: "+(v.currentTime||0).toFixed(2)+"/"+getClipDuration(clip).toFixed(2)+
+ "\ntargets: "+targets.length+" p:"+particles.length+" t:"+tracers.length+" r:"+rings.length+
+ "\nfx: "+fx.length+" queue:"+fxQueue.length+" ("+(fxCine?"cine":"lite")+" / "+currentFxProfile().name+")"+
+ "\nbest: "+best+" combo x"+combo+" integrity:"+Math.max(0,integrity)+
+ "\nstartZone: Z"+(startZone+1)+(zoneSelectOpen?" (sel attiva)":"")+
+ "\naudio: "+(audioMuted?"MUTO":"on")+" video:"+(slots[activeSlot]&&!slots[activeSlot].muted?"snd":"mute")+" vol "+Math.round(videoVolume*100)+"%"+
+ "\ntraccia audio: "+audioTrackReport()+
+ "\nnuclei: "+(coresOn?"on":"off")+" neon2d: "+(neonTargetsOn?"on":"off")+" coreErr:"+coreErrors+
+ (Object.keys(CORE_BROKEN).length?("\nbroken: "+Object.keys(CORE_BROKEN).join(",")):"")
+ );
+}
+
+/* ============================== LOOP IMMORTALE ============================== */
+let loopErrors=0;
+function loop(now){
+ requestAnimationFrame(loop);
+ const dt=Math.min(.033,(now-lastTime)/1000)||0;lastTime=now;
+ try{update(dt);renderCores();draw()}
+ catch(err){
+  loopErrors++;console.error("[LOOP]",err);setCores(false);
+  setStatus("ERRORE RENDER — nuclei disattivati\n"+(err&&err.message?err.message:String(err))+"\nerrori:"+loopErrors,true);
+ }
+}
+function setCores(on){
+ coresOn=on;document.body.classList.toggle("nocores",!on);
+ coreBtn.classList.toggle("off",!on);coreBtn.textContent=on?"◉ NUCLEI":"○ NUCLEI";
+}
+
+/* ============================== INPUT ============================== */
+overlay.addEventListener("click",()=>{
+ ensureAudio();retryPendingPlay();
+ if(state==="menu"||state==="gameover"||state==="complete")startRun();
+});
+window.addEventListener("mousemove",e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+window.addEventListener("mousedown",()=>{ensureAudio();retryPendingPlay();tryEnterFullscreen();shoot()});
+coreBtn.addEventListener("mousedown",e=>e.stopPropagation());
+coreBtn.addEventListener("click",e=>{e.stopPropagation();ensureAudio();setCores(!coresOn)});
+window.addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();ensureAudio();retryPendingPlay();tryEnterFullscreen();
+
+ /* --- EASTER EGG: SHIFT+Q nel menu = scelta zona iniziale --- */
+ if(k==="q"&&e.shiftKey){toggleZoneSelect();return}
+
+ if(k==="r")startRun();
+ if(k==="v")document.body.classList.toggle("novideo");
+ if(k==="b")document.body.classList.toggle("nofilter");
+ if(k==="d")dbgEl.classList.toggle("hidden");
+ if(k==="f")setCores(!coresOn);
+ if(k==="g"){neonTargetsOn=!neonTargetsOn;refreshDebug()}
+ if(k==="c"){fxCine=!fxCine;toast(fxCine?"FX CINEMATICI ON":"FX LITE");refreshDebug()}
+ if(k==="m"){toggleMasterMute();refreshDebug()}
+ if(k==="t")toggleFullscreen();
+ if(k==="="||k==="+")setVideoVolume(videoVolume+.1);
+ if(k==="-"||k==="_")setVideoVolume(videoVolume-.1);
+});
+window.addEventListener("resize",resize);
+
+/* ============================== BOOT ============================== */
+resize();updateHud();applyAudioPrefs();requestAnimationFrame(loop);preloadAll();
+
+})();
+</script>
+</body>
+</html>
